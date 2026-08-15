@@ -38,16 +38,22 @@ struct TextStylingSection: View {
           .font(.system(size: 10))
           .foregroundColor(.secondary)
         Spacer()
-        Text("\(Int(annotation.properties.fontSize))pt")
-          .font(.system(size: 10))
-          .foregroundColor(.secondary.opacity(0.7))
+        AnnotateTextSizeButton(
+          size: Binding(
+            get: { annotation.properties.fontSize },
+            set: { state.updateAnnotationProperties(id: annotation.id, fontSize: $0, recordsUndo: true) }
+          ),
+          fontName: annotation.properties.fontName,
+          width: 44,
+          height: 22
+        )
       }
       Slider(
         value: Binding(
-          get: { annotation.properties.fontSize },
+          get: { AnnotateTextSize.sliderValue(for: annotation.properties.fontSize) },
           set: { state.updateAnnotationProperties(id: annotation.id, fontSize: $0, recordsUndo: true) }
-        ).stepped(by: 1, in: 12 ... 72),
-        in: 12 ... 72,
+        ).stepped(by: 1, in: AnnotateTextSize.sliderRange),
+        in: AnnotateTextSize.sliderRange,
         onEditingChanged: { state.setPropertySliderGestureEditing($0) }
       )
       .controlSize(.small)

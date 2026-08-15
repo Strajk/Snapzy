@@ -4237,6 +4237,28 @@ final class AnnotateCoreTests: XCTestCase {
   }
 
   @MainActor
+  func testTextSizePresetAboveSliderRangeIsRemembered() {
+    let state = makeAnnotateState(defaults: UserDefaultsFactory.make())
+    state.activateTool(.text)
+    state.quickTextFontSizeBinding.wrappedValue = 144
+
+    XCTAssertEqual(state.annotationCreationProperties(for: .text).fontSize, 144)
+    XCTAssertEqual(state.annotationCreationProperties(for: .watermark).fontSize, 144)
+    XCTAssertEqual(state.quickTextFontSizeBinding.wrappedValue, 144)
+  }
+
+  @MainActor
+  func testTextSizeBindingClampsToAllowedRange() {
+    let state = makeAnnotateState(defaults: UserDefaultsFactory.make())
+    state.activateTool(.text)
+    state.quickTextFontSizeBinding.wrappedValue = 9
+    XCTAssertEqual(state.annotationCreationProperties(for: .text).fontSize, 10)
+
+    state.quickTextFontSizeBinding.wrappedValue = 400
+    XCTAssertEqual(state.annotationCreationProperties(for: .text).fontSize, 288)
+  }
+
+  @MainActor
   func testSelectedItemNumericControlsDoNotUpdateFutureToolDefaults() throws {
     let state = makeAnnotateState(defaults: UserDefaultsFactory.make())
     let annotation = AnnotationItem(

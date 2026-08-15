@@ -5363,7 +5363,7 @@ final class AnnotateState: ObservableObject {
       }
     }
     if let fontSize = fontSize {
-      annotations[index].properties.fontSize = fontSize
+      annotations[index].properties.fontSize = AnnotateTextSize.clamped(fontSize)
     }
     if let fontName = fontName {
       annotations[index].properties.fontName = fontName
@@ -5877,7 +5877,7 @@ final class AnnotateState: ObservableObject {
     SharedAnnotationParameterDefaults(
       strokeWidth: defaults.strokeWidth.map(AnnotationProperties.clampedControlValue(_:)),
       cornerRadius: defaults.cornerRadius.map { max(0, $0) },
-      fontSize: defaults.fontSize.map { min(max($0, 12), 72) },
+      fontSize: defaults.fontSize.map(AnnotateTextSize.clamped),
       fontName: defaults.fontName,
       watermarkOpacity: defaults.watermarkOpacity.map(AnnotationProperties.clampedOpacity(_:)),
       watermarkRotationDegrees: defaults.watermarkRotationDegrees.map(AnnotationProperties.clampedRotationDegrees(_:)),
@@ -5918,7 +5918,7 @@ final class AnnotateState: ObservableObject {
     var sanitized = properties
     sanitized.strokeWidth = AnnotationProperties.clampedControlValue(properties.strokeWidth)
     sanitized.cornerRadius = max(0, properties.cornerRadius)
-    sanitized.fontSize = min(max(properties.fontSize, 12), 72)
+    sanitized.fontSize = AnnotateTextSize.clamped(properties.fontSize)
     sanitized.opacity = AnnotationProperties.clampedOpacity(properties.opacity)
     sanitized.rotationDegrees = AnnotationProperties.clampedRotationDegrees(properties.rotationDegrees)
     sanitized.spotlightOpacity = AnnotationProperties.clampedSpotlightOpacity(properties.spotlightOpacity)
@@ -5964,7 +5964,7 @@ final class AnnotateState: ObservableObject {
   }
 
   private func rememberSharedAnnotationFontSize(_ fontSize: CGFloat) {
-    let clampedSize = min(max(fontSize, 12), 72)
+    let clampedSize = AnnotateTextSize.clamped(fontSize)
     sharedAnnotationParameterDefaults.fontSize = clampedSize
     persistSharedAnnotationParameterDefaults()
 
@@ -6070,7 +6070,7 @@ final class AnnotateState: ObservableObject {
       return
     }
 
-    let clampedSize = min(max(fontSize, 12), 72)
+    let clampedSize = AnnotateTextSize.clamped(fontSize)
     if let tool, tool == .text || tool == .watermark {
       updateDefaultAnnotationProperties(for: tool, fontSize: clampedSize)
     }
@@ -6344,7 +6344,7 @@ final class AnnotateState: ObservableObject {
       properties.cornerRadius = max(0, cornerRadius)
     }
     if let fontSize = fontSize {
-      properties.fontSize = min(max(fontSize, 12), 72)
+      properties.fontSize = AnnotateTextSize.clamped(fontSize)
     }
     if let fontName = fontName {
       properties.fontName = fontName
@@ -6774,7 +6774,7 @@ final class AnnotateState: ObservableObject {
       },
       set: { [weak self] newSize in
         guard let self else { return }
-        let clampedSize = min(max(newSize, 12), 72)
+        let clampedSize = AnnotateTextSize.clamped(newSize)
         if !self.updateQuickSelectionProperties(
           fontSize: clampedSize,
           recordsUndo: true,
