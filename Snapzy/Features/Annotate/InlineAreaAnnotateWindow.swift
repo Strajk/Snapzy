@@ -2144,13 +2144,10 @@ private struct InlineAreaPropertiesBar: View {
               popoverEdge: popoverEdge
             )
 
-            InlineAreaSliderControl(
-              title: L10n.Common.size,
-              icon: "textformat.size",
-              value: state.quickTextFontSizeBinding,
-              range: 12 ... 72,
-              step: 1,
-              displayText: "\(Int(state.quickTextFontSizeBinding.wrappedValue.rounded()))",
+            InlineAreaFontSizeControl(
+              size: state.quickTextFontSizeBinding,
+              fontName: state.quickTextFontNameBinding.wrappedValue,
+              popoverEdge: popoverEdge,
               onEditingChanged: state.setQuickPropertiesControlEditing
             )
           }
@@ -2279,6 +2276,46 @@ private struct InlineAreaPropertiesContentWidthKey: PreferenceKey {
 
   static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
     value = max(value, nextValue())
+  }
+}
+
+private struct InlineAreaFontSizeControl: View {
+  @Binding var size: CGFloat
+  let fontName: String
+  let popoverEdge: Edge
+  let onEditingChanged: (Bool) -> Void
+
+  var body: some View {
+    InlineAreaPropertyGroup(title: L10n.Common.size) {
+      HStack(spacing: 6) {
+        Image(systemName: "textformat.size")
+          .font(.system(size: 10, weight: .semibold))
+          .foregroundColor(InlineAreaChrome.secondaryText)
+
+        Slider(
+          value: sliderBinding.stepped(by: 1, in: AnnotateTextSize.sliderRange),
+          in: AnnotateTextSize.sliderRange,
+          onEditingChanged: onEditingChanged
+        )
+        .frame(width: 58)
+        .controlSize(.small)
+
+        AnnotateTextSizeButton(
+          size: $size,
+          fontName: fontName,
+          width: 40,
+          height: InlineAreaChrome.propertyControlHeight,
+          arrowEdge: popoverEdge
+        )
+      }
+    }
+  }
+
+  private var sliderBinding: Binding<CGFloat> {
+    Binding(
+      get: { AnnotateTextSize.sliderValue(for: size) },
+      set: { size = $0 }
+    )
   }
 }
 

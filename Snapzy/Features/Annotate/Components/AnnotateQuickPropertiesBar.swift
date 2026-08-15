@@ -67,8 +67,8 @@ private enum QuickPropertiesDensity {
 
   var textSizeControlWidth: CGFloat {
     switch self {
-    case .regular: return 184
-    case .compact: return 146
+    case .regular: return 198
+    case .compact: return 160
     }
   }
 
@@ -373,6 +373,7 @@ struct AnnotateQuickPropertiesBar: View {
       ) {
         QuickTextFontSizeControl(
           value: state.quickTextFontSizeBinding,
+          fontName: state.quickTextFontNameBinding.wrappedValue,
           sliderWidth: density.sliderWidth,
           groupSpacing: density.groupSpacing
         )
@@ -1608,6 +1609,7 @@ private struct QuickTextFontControl: View {
 
 private struct QuickTextFontSizeControl: View {
   @Binding var value: CGFloat
+  let fontName: String
   let sliderWidth: CGFloat
   let groupSpacing: CGFloat
 
@@ -1618,18 +1620,23 @@ private struct QuickTextFontSizeControl: View {
           .font(.system(size: 10))
           .foregroundColor(.secondary)
 
-        Slider(value: $value.stepped(by: 1, in: 12 ... 72), in: 12 ... 72)
-          .frame(width: sliderWidth)
-          .controlSize(.small)
+        Slider(
+          value: sliderBinding.stepped(by: 1, in: AnnotateTextSize.sliderRange),
+          in: AnnotateTextSize.sliderRange
+        )
+        .frame(width: sliderWidth)
+        .controlSize(.small)
 
-        Text("\(Int(value))pt")
-          .font(Typography.labelSmall)
-          .foregroundColor(SidebarColors.labelSecondary)
-          .lineLimit(1)
-          .monospacedDigit()
-          .frame(width: 34, alignment: .trailing)
+        AnnotateTextSizeButton(size: $value, fontName: fontName)
       }
     }
+  }
+
+  private var sliderBinding: Binding<CGFloat> {
+    Binding(
+      get: { AnnotateTextSize.sliderValue(for: value) },
+      set: { value = $0 }
+    )
   }
 }
 

@@ -116,7 +116,7 @@ nonisolated enum AnnotateFontCatalog {
   }
 
   static func font(named fontName: String?, size: CGFloat) -> NSFont {
-    let clampedSize = min(max(size, 8), 144)
+    let clampedSize = AnnotateTextSize.clamped(size)
 
     if let fontName {
       if let catalogFont = resolvedCatalogFont(named: fontName, size: clampedSize) {
