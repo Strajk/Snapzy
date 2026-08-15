@@ -109,7 +109,9 @@ struct AnnotateCanvasView: View {
             .frame(width: geometry.size.width, height: geometry.size.height)
         } else {
           // Drop zone when no image loaded
-          AnnotateDropZoneView(isDragOver: $isDragOver)
+          AnnotateDropZoneView(isDragOver: $isDragOver) { url in
+            state.loadImage(from: url)
+          }
             .onAppear {
               state.updateViewportMetrics(containerSize: geometry.size, baseCanvasSize: .zero, fitScale: 1.0)
             }
