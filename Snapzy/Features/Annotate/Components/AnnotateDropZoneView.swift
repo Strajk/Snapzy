@@ -10,6 +10,9 @@ import SwiftUI
 /// Drop zone view displayed when annotation canvas has no image
 struct AnnotateDropZoneView: View {
   @Binding var isDragOver: Bool
+  var onOpenRecent: ((URL) -> Void)? = nil
+
+  @State private var recentURLs: [URL] = []
 
   var body: some View {
     VStack(spacing: 20) {
@@ -35,6 +38,16 @@ struct AnnotateDropZoneView: View {
             .cornerRadius(Radius.ornament)
         }
       }
+
+      if onOpenRecent != nil, !recentURLs.isEmpty {
+        AnnotateRecentExportImagesStrip(urls: recentURLs) { url in
+          onOpenRecent?(url)
+        }
+      }
+    }
+    .onAppear {
+      guard onOpenRecent != nil else { return }
+      recentURLs = AnnotateRecentExportImages.latestInExportFolder()
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(
