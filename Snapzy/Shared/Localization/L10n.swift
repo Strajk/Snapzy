@@ -2644,6 +2644,21 @@ nonisolated enum L10n {
       defaultValue: "Nudge 10px",
       comment: "Annotate reference item title"
     )
+    static let duplicateWhileDragging = string(
+      "shortcut-overlay.duplicate-while-dragging",
+      defaultValue: "Duplicate While Dragging",
+      comment: "Annotate reference item title for Option-drag to duplicate"
+    )
+    static let resizeFromCenter = string(
+      "shortcut-overlay.resize-from-center",
+      defaultValue: "Resize from Center",
+      comment: "Annotate reference item title for Option-resize from the original center"
+    )
+    static let scaleTextSize = string(
+      "shortcut-overlay.scale-text-size",
+      defaultValue: "Scale Text Size",
+      comment: "Annotate reference item title for Command-resize scaling the font with the box"
+    )
     static let screenshotAndRecording = string(
       "shortcut-overlay.screenshot-and-recording",
       defaultValue: "Screenshot + Recording",

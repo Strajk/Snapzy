@@ -138,6 +138,7 @@ Hover a Quick Access card, press the key, the card runs that action. Every `Quic
   | `aiPrompt` | ⌘K | `annotate.action.aiPrompt` (Ask AI; hidden when no AI provider can run — see [AI.md](AI.md)) |
 
 - Action disable set: `shortcuts.disabledAnnotateActionShortcuts`.
+- Canvas gesture modifiers are not remappable (see [ANNOTATE.md](ANNOTATE.md#tools--shortcuts)): **Shift** constrains aspect / drawing, **Option** duplicates on a body drag and resizes from center on a handle, **Command** scales text font size with the box. They work in both the full editor and the inline overlay.
 
 ## Video Editor shortcuts
 

@@ -6687,6 +6687,16 @@
         }
       }
     },
+    "shortcut-overlay.duplicate-while-dragging": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duplicate While Dragging"
+          }
+        }
+      }
+    },
     "shortcut-overlay.inside-annotate-editor": {
       "extractionState": "stale",
       "localizations": {
@@ -6971,6 +6981,16 @@
         }
       }
     },
+    "shortcut-overlay.resize-from-center": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resize from Center"
+          }
+        }
+      }
+    },
     "shortcut-overlay.redo": {
       "extractionState": "stale",
       "localizations": {
@@ -7180,6 +7200,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "保存（完成）"
+          }
+        }
+      }
+    },
+    "shortcut-overlay.scale-text-size": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scale Text Size"
           }
         }
       }

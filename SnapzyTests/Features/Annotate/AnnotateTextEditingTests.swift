@@ -182,6 +182,46 @@ final class AnnotateTextEditingTests: XCTestCase {
     XCTAssertLessThan(updated.bounds.width, 300)
   }
 
+  func testPlainBoundsResizeLeavesFontSizeAlone() throws {
+    let state = makeAnnotateState()
+    state.sourceImage = NSImage(size: CGSize(width: 600, height: 300))
+    let annotation = makeTextAnnotation("Hello")
+    state.annotations = [annotation]
+
+    state.updateAnnotationBounds(
+      id: annotation.id,
+      bounds: CGRect(x: 20, y: 20, width: 220, height: 60)
+    )
+
+    let updated = try XCTUnwrap(state.annotations.first)
+    XCTAssertEqual(updated.properties.fontSize, 18)
+    XCTAssertEqual(updated.bounds.width, 220, accuracy: 0.5)
+  }
+
+  func testCommandResizePersistsScaledFontWithoutReflowingTheBox() throws {
+    let state = makeAnnotateState()
+    state.sourceImage = NSImage(size: CGSize(width: 600, height: 300))
+    let annotation = AnnotationItem(
+      type: .text("Hello"),
+      bounds: CGRect(x: 20, y: 20, width: 140, height: 40),
+      properties: AnnotationProperties(fontSize: 18)
+    )
+    state.annotations = [annotation]
+    state.useAutomaticTextWidth(for: annotation.id)
+
+    let scaledBounds = CGRect(x: 20, y: 20, width: 280, height: 80)
+    state.updateAnnotationBounds(id: annotation.id, bounds: scaledBounds, fontSize: 36)
+
+    let updated = try XCTUnwrap(state.annotations.first)
+    XCTAssertEqual(updated.bounds, scaledBounds)
+    XCTAssertEqual(updated.properties.fontSize, 36)
+
+    state.updateAnnotationText(id: annotation.id, text: "Hello world, this should keep the chosen wrap width")
+    let afterEdit = try XCTUnwrap(state.annotations.first)
+    XCTAssertEqual(afterEdit.bounds.width, 280, accuracy: 0.5)
+    XCTAssertEqual(afterEdit.properties.fontSize, 36)
+  }
+
   func testManualTextResizeKeepsFixedWidthWhileEditing() throws {
     let state = makeAnnotateState()
     state.sourceImage = NSImage(size: CGSize(width: 600, height: 300))
