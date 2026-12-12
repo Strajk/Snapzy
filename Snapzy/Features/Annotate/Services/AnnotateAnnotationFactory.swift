@@ -247,7 +247,7 @@ enum AnnotationFactory {
   }
 
   /// A click places the stamp at its default size, centered on the click. A drag sizes it:
-  /// the content is fit into the dragged box and pinned to the corner the drag started from.
+  /// emoji grow from the center, while badges and images fit the box from the start corner.
   static func stampBounds(
     for content: StampContent,
     from start: CGPoint,
@@ -257,6 +257,14 @@ enum AnnotationFactory {
   ) -> CGRect {
     guard hypot(end.x - start.x, end.y - start.y) >= minimumDragDistance else {
       return AnnotateStampRenderer.bounds(for: content, size: defaultSize, centeredAt: start)
+    }
+    if case .emoji = content {
+      // A reaction grows around the point it calls out, including on horizontal drags.
+      let side = 2 * max(abs(end.x - start.x), abs(end.y - start.y))
+      let range = AnnotateStampStore.sizeRange
+      return AnnotateStampRenderer.bounds(
+        for: content, size: min(max(side, range.lowerBound), range.upperBound), centeredAt: start
+      )
     }
     let dragged = CGRect(
       x: min(start.x, end.x),

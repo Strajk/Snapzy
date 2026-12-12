@@ -96,6 +96,46 @@ struct AnnotateStampPickerButton: View {
   }
 }
 
+/// Shared by the full editor and the inline panel. Search always opens the emoji tab,
+/// even if the last stamp was a badge or image.
+struct AnnotateEmojiShortcuts: View {
+  @ObservedObject var state: AnnotateState
+  @ObservedObject private var store = AnnotateStampStore.shared
+  var popoverEdge: Edge = .bottom
+  var inline = false
+  var compact = false
+
+  var body: some View {
+    HStack(spacing: 2) {
+      ForEach(store.quickEmoji.prefix(compact ? 3 : 8), id: \.self) { glyph in
+        Button { state.chooseStamp(.emoji(glyph)) } label: {
+          Text(glyph)
+            .font(.system(size: inline ? 14 : 16))
+            .frame(width: inline ? 20 : 23, height: 24)
+            .background(
+              RoundedRectangle(cornerRadius: 5)
+                .fill(state.quickStampContent == .emoji(glyph) ? Color.accentColor.opacity(0.2) : .clear)
+            )
+        }
+        .help(AnnotateEmojiCatalog.name(for: glyph))
+      }
+      Button { state.showsEmojiPicker = true } label: {
+        Image(systemName: "magnifyingglass").frame(width: 22, height: 24)
+      }
+      .help(L10n.AnnotateStamp.searchEmoji + "  /")
+      .popover(isPresented: $state.showsEmojiPicker, arrowEdge: popoverEdge) {
+        AnnotateStampPickerPopover(
+          state: state,
+          openPanelLevel: inline ? NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue + 1) : nil,
+          opensEmoji: true,
+          dismiss: { state.showsEmojiPicker = false }
+        )
+      }
+    }
+    .buttonStyle(.plain)
+  }
+}
+
 private struct StampButtonChrome: ViewModifier {
   let usesGlassChrome: Bool
   let height: CGFloat
@@ -164,8 +204,11 @@ struct AnnotateStampPickerPopover: View {
   @ObservedObject var state: AnnotateState
   @ObservedObject private var store = AnnotateStampStore.shared
   var openPanelLevel: NSWindow.Level?
+  var opensEmoji = false
   let dismiss: () -> Void
 
+  @FocusState private var searchFocused: Bool
+  @State private var category: AnnotateEmojiCategory = .all
   @State private var tab: StampPickerTab = .stickers
   @State private var query = ""
 
@@ -183,6 +226,20 @@ struct AnnotateStampPickerPopover: View {
 
       if tab == .emoji {
         searchField
+        if query.isEmpty {
+          HStack(spacing: 4) {
+            ForEach(AnnotateEmojiCategory.allCases) { group in
+              Button { category = group } label: {
+                Image(systemName: group.icon)
+                  .frame(maxWidth: .infinity, minHeight: 24)
+                  .foregroundStyle(category == group ? Color.accentColor : Color.secondary)
+              }
+              .buttonStyle(.plain)
+              .help(group.title)
+              .accessibilityLabel(group.title)
+            }
+          }
+        }
       }
 
       ScrollView(.vertical, showsIndicators: true) {
@@ -200,11 +257,14 @@ struct AnnotateStampPickerPopover: View {
         .padding(.bottom, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
       }
+      .id(category)
       .frame(height: 340)
     }
     .padding(12)
     .frame(width: Self.width)
+    .onExitCommand(perform: dismiss)
     .onAppear {
+      if opensEmoji { tab = .emoji; return }
       if case .emoji = state.quickStampContent { tab = .emoji }
       if case .image = state.quickStampContent { tab = .image }
     }
@@ -262,6 +322,8 @@ struct AnnotateStampPickerPopover: View {
         .font(.system(size: 11, weight: .medium))
         .foregroundColor(.secondary)
       TextField(L10n.AnnotateStamp.searchEmoji, text: $query)
+        .focused($searchFocused)
+        .onAppear { DispatchQueue.main.async { searchFocused = true } }
         .textFieldStyle(.plain)
         .font(.system(size: 12))
       if !query.isEmpty {
@@ -287,19 +349,12 @@ struct AnnotateStampPickerPopover: View {
   @ViewBuilder
   private var emojiContent: some View {
     let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-    if trimmed.isEmpty {
-      let recentEmoji = store.recents.filter {
-        if case .emoji = $0 { return true }
-        return false
-      }
-      if !recentEmoji.isEmpty {
-        VStack(alignment: .leading, spacing: 6) {
-          sectionTitle(L10n.AnnotateStamp.recent)
-          emojiGrid(recentEmoji.compactMap {
-            if case .emoji(let emoji) = $0 { return emoji }
-            return nil
-          })
-        }
+    if trimmed.isEmpty, category != .all {
+      emojiGrid(AnnotateEmojiCatalog.allEmoji.filter { AnnotateEmojiCatalog.category(of: $0) == category })
+    } else if trimmed.isEmpty {
+      VStack(alignment: .leading, spacing: 6) {
+        sectionTitle(L10n.AnnotateStamp.recent)
+        emojiGrid(store.quickEmoji)
       }
       VStack(alignment: .leading, spacing: 6) {
         sectionTitle(L10n.AnnotateStamp.popular)
@@ -448,11 +503,15 @@ struct AnnotateStampQuickControls: View {
   @ObservedObject private var store = AnnotateStampStore.shared
   let sliderWidth: CGFloat
   let groupSpacing: CGFloat
+  let compact: Bool
 
   var body: some View {
     HStack(spacing: 12) {
       QuickPropertiesGroup(title: L10n.Annotate.stampTool, spacing: groupSpacing) {
-        AnnotateStampPickerButton(state: state, height: QuickPropertiesMetrics.toolRow)
+        HStack(spacing: 6) {
+          AnnotateStampPickerButton(state: state, height: QuickPropertiesMetrics.toolRow)
+          AnnotateEmojiShortcuts(state: state, compact: compact)
+        }
       }
 
       QuickPropertiesGroup(title: L10n.Common.size, spacing: groupSpacing) {

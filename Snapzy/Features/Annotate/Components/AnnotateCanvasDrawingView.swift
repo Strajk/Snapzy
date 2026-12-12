@@ -1076,6 +1076,8 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
         invalidateDrawing()
         return
       }
+      if event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
+         let key = event.characters?.first, state.handleEmojiSearchKey(key) { return }
       // Tool shortcuts — use configured shortcuts from AnnotateShortcutManager
       if !event.modifierFlags.contains(.command),
          let char = event.characters?.lowercased().first,
@@ -2374,7 +2376,9 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
         if case .embeddedImage = original.type { return true }
         return false
       }()
+      let isStamp: Bool = if case .stamp = original.type { true } else { false }
       let proportional = event.modifierFlags.contains(.shift)
+        || (isStamp && event.modifierFlags.contains(.option))
         || (state.isCombineMode && isEmbeddedImage)
       // Option = resize from the original center (both opposite corners move).
       // Command on text = scale the glyphs with the box, not just the wrap width.
@@ -3865,7 +3869,11 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
         selectedIds: userSelectedAnnotationIds,
         optionHeld: optionHeld
       )
-      Self.drawingToolHoverCursor(for: intent).set()
+      if state.selectedTool == .stamp, case .draw = intent {
+        NSCursor.crosshair.set()
+      } else {
+        Self.drawingToolHoverCursor(for: intent).set()
+      }
       return
     }
 

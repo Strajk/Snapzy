@@ -2179,6 +2179,8 @@ private struct InlineAreaPropertiesBar: View {
               )
             }
 
+            AnnotateEmojiShortcuts(state: state, popoverEdge: popoverEdge, inline: true)
+
             InlineAreaSliderControl(
               title: L10n.Common.size,
               icon: "arrow.up.left.and.arrow.down.right",
