@@ -471,6 +471,8 @@ final class CloudManager: ObservableObject {
     defaults.removeObject(forKey: PreferencesKeys.cloudCustomDomain)
     defaults.removeObject(forKey: PreferencesKeys.cloudExpireTime)
     defaults.removeObject(forKey: PreferencesKeys.cloudShareLinkStyle)
+    defaults.removeObject(forKey: PreferencesKeys.cloudObjectPrefix)
+    defaults.removeObject(forKey: PreferencesKeys.cloudShortKeyFormat)
     defaults.removeObject(forKey: PreferencesKeys.cloudCustomUploaderID)
     defaults.removeObject(forKey: PreferencesKeys.cloudGoogleAccountEmail)
     defaults.set(false, forKey: PreferencesKeys.cloudConfigured)

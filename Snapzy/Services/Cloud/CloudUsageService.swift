@@ -63,8 +63,9 @@ private actor CloudUsageWorker {
     var objectCount = 0
     var continuationToken: String?
 
+    let prefix = CloudObjectNaming.stored().directory
     repeat {
-      var queryString = "list-type=2&prefix=snapzy/&max-keys=1000"
+      var queryString = "list-type=2&prefix=\(prefix)&max-keys=1000"
       if let token = continuationToken {
         let encodedToken = AWSV4Signer.uriEncode(token)
         queryString += "&continuation-token=\(encodedToken)"
@@ -150,7 +151,7 @@ private actor CloudUsageWorker {
     if httpResponse.statusCode == 404 { return nil }
     guard (200...299).contains(httpResponse.statusCode) else { return nil }
 
-    return LifecycleRuleParser.parseSnapzyExpireDays(from: data)
+    return LifecycleRuleParser.parseSnapzyExpireDays(from: data, prefix: CloudObjectNaming.stored().directory)
   }
 
   private struct RequestContext {
@@ -549,7 +550,7 @@ final class CloudUsageService: ObservableObject {
     }
     let endpoint = (config.endpoint ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
       .lowercased()
-    return "\(config.providerType.rawValue)|\(bucket)|\(region)|\(endpoint)"
+    return "\(config.providerType.rawValue)|\(bucket)|\(region)|\(endpoint)|\(CloudObjectNaming.stored().directory)"
   }
 
   private static func userFacingErrorMessage(from error: Error) -> String {
@@ -635,12 +636,16 @@ nonisolated final class LifecycleRuleParser: NSObject, XMLParserDelegate {
   private var insideRule = false
   private var currentElement = ""
   private var currentText = ""
+  private var expectedPrefix = ""
+  private var currentPrefix = ""
+  private var isEnabled = false
   private var currentRuleID = ""
   private var currentDays: Int? = nil
   private var foundDays: Int? = nil
 
-  static func parseSnapzyExpireDays(from data: Data) -> Int? {
+  static func parseSnapzyExpireDays(from data: Data, prefix: String) -> Int? {
     let handler = LifecycleRuleParser()
+    handler.expectedPrefix = prefix
     let parser = XMLParser(data: data)
     parser.delegate = handler
     parser.parse()
@@ -659,6 +664,8 @@ nonisolated final class LifecycleRuleParser: NSObject, XMLParserDelegate {
     if elementName == "Rule" {
       insideRule = true
       currentRuleID = ""
+      currentPrefix = ""
+      isEnabled = false
       currentDays = nil
     }
   }
@@ -678,10 +685,16 @@ nonisolated final class LifecycleRuleParser: NSObject, XMLParserDelegate {
       switch elementName {
       case "ID":
         currentRuleID = text
+      case "Prefix":
+        currentPrefix = text
+      case "Status":
+        isEnabled = text == "Enabled"
       case "Days":
         currentDays = Int(text)
       case "Rule":
-        if currentRuleID == "snapzy-auto-expire", let days = currentDays {
+        // Changing a local prefix does not move the existing server-side rule.
+        if currentRuleID == "snapzy-auto-expire", isEnabled,
+           currentPrefix == expectedPrefix, let days = currentDays {
           foundDays = days
         }
         insideRule = false

@@ -63,7 +63,7 @@ final class S3CloudProvider: CloudProvider {
 
     let fileAttributes = try? FileManager.default.attributesOfItem(atPath: fileURL.path)
     let fileSize = fileAttributes?[.size] as? Int64 ?? 0
-    let key = existingKey ?? Self.generateObjectKey(fileName: fileURL.lastPathComponent, style: .stored())
+    let key = existingKey ?? Self.generateObjectKey(fileName: fileURL.lastPathComponent, style: .stored(), naming: .stored())
 
     // Route to multipart uploader if file size exceeds threshold
     if fileSize > S3MultipartUploader.multipartThreshold {
@@ -224,8 +224,6 @@ final class S3CloudProvider: CloudProvider {
 
   /// Snapzy lifecycle rule identifier
   private static let lifecycleRuleID = "snapzy-auto-expire"
-  /// Prefix all Snapzy objects share
-  private static let objectPrefix = "snapzy/"
   private static let objectIDAlphabet = Array("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")
   /// S3 and R2 reject longer keys.
   static let maxObjectKeyLength = 1024
@@ -236,12 +234,12 @@ final class S3CloudProvider: CloudProvider {
     existingRules.removeAll { $0.contains("<ID>\(Self.lifecycleRuleID)</ID>") }
 
     // 2. Build new Snapzy rule (compact XML — R2 is strict about whitespace)
-    let snapzyRule = "<Rule><ID>\(Self.lifecycleRuleID)</ID><Filter><Prefix>\(Self.objectPrefix)</Prefix></Filter><Status>Enabled</Status><Expiration><Days>\(days)</Days></Expiration></Rule>"
+    let snapzyRule = "<Rule><ID>\(Self.lifecycleRuleID)</ID><Filter><Prefix>\(CloudObjectNaming.stored().directory)</Prefix></Filter><Status>Enabled</Status><Expiration><Days>\(days)</Days></Expiration></Rule>"
     existingRules.append(snapzyRule)
 
     // 3. PUT merged config
     try await putLifecycleConfiguration(rules: existingRules)
-    logger.info("Lifecycle rule set: expire snapzy/ objects after \(days) days")
+    logger.info("Lifecycle rule set: expire objects under the configured prefix after \(days) days")
   }
 
   func removeExpiration() async throws {
@@ -258,7 +256,7 @@ final class S3CloudProvider: CloudProvider {
     } else {
       try await putLifecycleConfiguration(rules: existingRules)
     }
-    logger.info("Lifecycle rule removed for snapzy/ prefix")
+    logger.info("Lifecycle rule removed")
   }
 
   // MARK: - Lifecycle Helpers
@@ -405,7 +403,10 @@ final class S3CloudProvider: CloudProvider {
   }
 
   /// Keys stay under `objectPrefix` so lifecycle expiry and usage stats apply to both styles.
-  static func generateObjectKey(fileName: String, style: CloudShareLinkStyle) -> String {
+  static func generateObjectKey(
+    fileName: String, style: CloudShareLinkStyle, naming: CloudObjectNaming = .init()
+  ) -> String {
+    let objectPrefix = naming.directory
     let ext = urlSafeKeyPart((fileName as NSString).pathExtension).prefix(16)
     let suffix = ext.isEmpty ? "" : ".\(ext)"
     let id: String
@@ -422,6 +423,10 @@ final class S3CloudProvider: CloudProvider {
         .trimmingCharacters(in: CharacterSet(charactersIn: "-."))
       id = name.isEmpty ? stem : "\(stem)-\(name)"
     case .short:
+      if naming.shortFormat == .hex8 {
+        id = UUID().uuidString.prefix(8).lowercased()
+        break
+      }
       // 12 base62 characters (about 71 bits) from the system's secure random generator, so two
       // uploads to one bucket practically never get the same key and overwrite each other.
       id = String((0..<12).compactMap { _ in objectIDAlphabet.randomElement() })
