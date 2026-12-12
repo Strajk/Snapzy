@@ -72,6 +72,13 @@ private enum QuickPropertiesDensity {
     }
   }
 
+  var textFontFamilyWidth: CGFloat {
+    switch self {
+    case .regular: return 118
+    case .compact: return 96
+    }
+  }
+
   var watermarkTextControlWidth: CGFloat {
     switch self {
     case .regular: return 210
@@ -190,6 +197,7 @@ struct AnnotateQuickPropertiesBar: View {
     let showTextBackground = state.quickPropertiesSupportsTextBackground
     let showTextPresentation = state.quickPropertiesSupportsTextPresentation
     let showTextFontSize = state.quickPropertiesSupportsTextFontSize
+    let showTextFont = showTextFontSize
     let showWatermark = state.quickPropertiesSupportsWatermark
     let showBlurType = state.quickPropertiesSupportsBlurType
     let showStrokeWidth = state.quickPropertiesSupportsStrokeWidth
@@ -219,7 +227,8 @@ struct AnnotateQuickPropertiesBar: View {
     let showSelectionInfo = state.quickPropertiesSelectedAnnotationCount > 0 && showSelectionStyle
     let hasBeforeTextPresentation = showStrokeColor || showFill
     let hasBeforeTextBackground = hasBeforeTextPresentation || showTextPresentation
-    let hasBeforeTextFontSize = hasBeforeTextBackground || showTextBackground
+    let hasBeforeTextFont = hasBeforeTextBackground || showTextBackground
+    let hasBeforeTextFontSize = hasBeforeTextFont || showTextFont
     let hasBeforeWatermarkText = hasBeforeTextFontSize || showTextFontSize
     let hasBeforeWatermarkStyle = hasBeforeWatermarkText || showWatermark
     let hasBeforeWatermarkOpacity = hasBeforeWatermarkStyle || showWatermark
@@ -338,6 +347,20 @@ struct AnnotateQuickPropertiesBar: View {
           colors: textBackgroundColors,
           role: .textBackground,
           quickColorLimit: density == .regular ? 3 : 1,
+          groupSpacing: density.groupSpacing
+        )
+      }
+
+      activePropertySlot(
+        isVisible: showTextFont,
+        isEnabled: state.quickPropertiesSupportsTextFontSize,
+        showsLeadingDivider: hasBeforeTextFont,
+        width: nil
+      ) {
+        QuickTextFontControl(
+          fontName: state.quickTextFontNameBinding,
+          familyButtonWidth: density.textFontFamilyWidth,
+          weightButtonWidth: density.controlButtonWidth,
           groupSpacing: density.groupSpacing
         )
       }
@@ -1554,6 +1577,30 @@ private struct QuickStrokeWidthControl: View {
           .lineLimit(1)
           .monospacedDigit()
           .frame(width: 28, alignment: .trailing)
+      }
+    }
+  }
+}
+
+private struct QuickTextFontControl: View {
+  @Binding var fontName: String
+  let familyButtonWidth: CGFloat
+  let weightButtonWidth: CGFloat
+  let groupSpacing: CGFloat
+
+  var body: some View {
+    QuickPropertiesGroup(title: L10n.AnnotateUI.font, spacing: groupSpacing) {
+      HStack(spacing: 5) {
+        AnnotateFontFamilyButton(
+          selectedFontName: fontName,
+          width: familyButtonWidth,
+          onSelect: { fontName = $0 }
+        )
+        AnnotateFontBoldToggle(
+          selectedFontName: fontName,
+          width: weightButtonWidth,
+          onSelect: { fontName = $0 }
+        )
       }
     }
   }

@@ -227,7 +227,8 @@ nonisolated struct AnnotationRenderer {
     watermarkStyle: WatermarkStyle = .diagonal,
     watermarkOpacity: CGFloat = 0.22,
     watermarkRotationDegrees: CGFloat = -24,
-    watermarkFontSize: CGFloat = 36
+    watermarkFontSize: CGFloat = 36,
+    watermarkFontName: String = AnnotateFontCatalog.defaultStoredName
   ) {
     context.setStrokeColor(NSColor(strokeColor).cgColor)
     context.setLineWidth(strokeWidth)
@@ -317,6 +318,7 @@ nonisolated struct AnnotationRenderer {
           fillColor: .clear,
           strokeWidth: strokeWidth,
           fontSize: watermarkFontSize,
+          fontName: watermarkFontName,
           opacity: watermarkOpacity,
           rotationDegrees: watermarkRotationDegrees,
           watermarkStyle: watermarkStyle
@@ -590,10 +592,9 @@ nonisolated struct AnnotationRenderer {
     let visibleBounds = bounds.standardized
     guard visibleBounds.width > 0, visibleBounds.height > 0 else { return }
 
-    let font = NSFontManager.shared.convert(
-      AnnotateTextLayout.font(size: properties.fontSize, fontName: properties.fontName),
-      toHaveTrait: .boldFontMask
-    )
+    // Honor the picked Regular/Bold face. Force-bold used to exist because
+    // watermarks had no typeface control; converting again would ignore Regular.
+    let font = AnnotateTextLayout.font(size: properties.fontSize, fontName: properties.fontName)
     let alpha = AnnotationProperties.clampedOpacity(properties.opacity)
     let text = resolvedText as NSString
     let attributes = watermarkAttributes(

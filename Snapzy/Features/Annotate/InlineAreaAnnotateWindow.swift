@@ -2139,6 +2139,11 @@ private struct InlineAreaPropertiesBar: View {
           }
 
           if state.quickPropertiesSupportsTextFontSize {
+            InlineAreaFontControl(
+              fontName: state.quickTextFontNameBinding,
+              popoverEdge: popoverEdge
+            )
+
             InlineAreaSliderControl(
               title: L10n.Common.size,
               icon: "textformat.size",
@@ -2274,6 +2279,31 @@ private struct InlineAreaPropertiesContentWidthKey: PreferenceKey {
 
   static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
     value = max(value, nextValue())
+  }
+}
+
+private struct InlineAreaFontControl: View {
+  @Binding var fontName: String
+  let popoverEdge: Edge
+
+  var body: some View {
+    InlineAreaPropertyGroup(title: L10n.AnnotateUI.font) {
+      HStack(spacing: 5) {
+        AnnotateFontFamilyButton(
+          selectedFontName: fontName,
+          width: 108,
+          height: InlineAreaChrome.propertyControlHeight,
+          arrowEdge: popoverEdge,
+          onSelect: { fontName = $0 }
+        )
+        AnnotateFontBoldToggle(
+          selectedFontName: fontName,
+          width: 24,
+          height: InlineAreaChrome.propertyControlHeight,
+          onSelect: { fontName = $0 }
+        )
+      }
+    }
   }
 }
 

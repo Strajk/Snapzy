@@ -104,6 +104,7 @@ final class AnnotateState: ObservableObject {
     var strokeWidth: CGFloat?
     var cornerRadius: CGFloat?
     var fontSize: CGFloat?
+    var fontName: String?
     var watermarkOpacity: CGFloat?
     var watermarkRotationDegrees: CGFloat?
     var spotlightCornerRadius: CGFloat?
@@ -5275,6 +5276,7 @@ final class AnnotateState: ObservableObject {
     id: UUID,
     strokeWidth: CGFloat? = nil,
     fontSize: CGFloat? = nil,
+    fontName: String? = nil,
     strokeColor: Color? = nil,
     fillColor: Color? = nil,
     cornerRadius: CGFloat? = nil,
@@ -5309,6 +5311,7 @@ final class AnnotateState: ObservableObject {
       annotations[index],
       strokeWidth: strokeWidth,
       fontSize: fontSize,
+      fontName: fontName,
       strokeColor: colorUpdate.strokeColor,
       fillColor: colorUpdate.fillColor,
       cornerRadius: cornerRadius,
@@ -5342,17 +5345,21 @@ final class AnnotateState: ObservableObject {
     }
     if let fontSize = fontSize {
       annotations[index].properties.fontSize = fontSize
-      // Recalculate bounds for new font size
-      if case .text(let content) = annotations[index].type {
-        let currentBounds = annotations[index].bounds
-        let properties = annotations[index].properties
-        annotations[index].bounds = resizedTextBounds(
-          id: id,
-          text: content,
-          properties: properties,
-          currentBounds: currentBounds
-        )
-      }
+    }
+    if let fontName = fontName {
+      annotations[index].properties.fontName = fontName
+    }
+    // Recalculate bounds when typeface or size changes — metrics differ by family.
+    if fontSize != nil || fontName != nil,
+       case .text(let content) = annotations[index].type {
+      let currentBounds = annotations[index].bounds
+      let properties = annotations[index].properties
+      annotations[index].bounds = resizedTextBounds(
+        id: id,
+        text: content,
+        properties: properties,
+        currentBounds: currentBounds
+      )
     }
     if let strokeColor = colorUpdate.strokeColor {
       annotations[index].properties.strokeColor = strokeColor
@@ -5434,6 +5441,7 @@ final class AnnotateState: ObservableObject {
     _ annotation: AnnotationItem,
     strokeWidth: CGFloat? = nil,
     fontSize: CGFloat? = nil,
+    fontName: String? = nil,
     strokeColor: Color? = nil,
     fillColor: Color? = nil,
     cornerRadius: CGFloat? = nil,
@@ -5456,6 +5464,10 @@ final class AnnotateState: ObservableObject {
     }
     if let fontSize,
        properties.fontSize != fontSize {
+      return true
+    }
+    if let fontName,
+       properties.fontName != fontName {
       return true
     }
     if let strokeColor = colorUpdate.strokeColor,
@@ -5847,6 +5859,7 @@ final class AnnotateState: ObservableObject {
       strokeWidth: defaults.strokeWidth.map(AnnotationProperties.clampedControlValue(_:)),
       cornerRadius: defaults.cornerRadius.map { max(0, $0) },
       fontSize: defaults.fontSize.map { min(max($0, 12), 72) },
+      fontName: defaults.fontName,
       watermarkOpacity: defaults.watermarkOpacity.map(AnnotationProperties.clampedOpacity(_:)),
       watermarkRotationDegrees: defaults.watermarkRotationDegrees.map(AnnotationProperties.clampedRotationDegrees(_:)),
       spotlightCornerRadius: defaults.spotlightCornerRadius.map { max(0, $0) },
@@ -5938,6 +5951,14 @@ final class AnnotateState: ObservableObject {
 
     updateDefaultAnnotationProperties(for: .text, fontSize: clampedSize)
     updateDefaultAnnotationProperties(for: .watermark, fontSize: clampedSize)
+  }
+
+  private func rememberSharedAnnotationFontName(_ fontName: String) {
+    sharedAnnotationParameterDefaults.fontName = fontName
+    persistSharedAnnotationParameterDefaults()
+
+    updateDefaultAnnotationProperties(for: .text, fontName: fontName)
+    updateDefaultAnnotationProperties(for: .watermark, fontName: fontName)
   }
 
   private func rememberSharedWatermarkOpacity(_ opacity: CGFloat) {
@@ -6033,6 +6054,17 @@ final class AnnotateState: ObservableObject {
     let clampedSize = min(max(fontSize, 12), 72)
     if let tool, tool == .text || tool == .watermark {
       updateDefaultAnnotationProperties(for: tool, fontSize: clampedSize)
+    }
+  }
+
+  private func rememberAnnotationFontName(_ fontName: String, for tool: AnnotationToolType?) {
+    guard !isQuickPropertiesSyncEnabled else {
+      rememberSharedAnnotationFontName(fontName)
+      return
+    }
+
+    if let tool, tool == .text || tool == .watermark {
+      updateDefaultAnnotationProperties(for: tool, fontName: fontName)
     }
   }
 
@@ -6166,6 +6198,7 @@ final class AnnotateState: ObservableObject {
 
     if tool == .text || tool == .watermark {
       properties.fontSize = sharedProperties.fontSize
+      properties.fontName = sharedProperties.fontName
     }
 
     if tool == .watermark {
@@ -6204,6 +6237,11 @@ final class AnnotateState: ObservableObject {
     if tool == nil || tool == .text || tool == .watermark,
        let fontSize = defaults.fontSize {
       properties.fontSize = fontSize
+    }
+
+    if tool == nil || tool == .text || tool == .watermark,
+       let fontName = defaults.fontName {
+      properties.fontName = fontName
     }
 
     if tool == nil || tool == .watermark {
@@ -6415,6 +6453,7 @@ final class AnnotateState: ObservableObject {
     fillColor: Color? = nil,
     cornerRadius: CGFloat? = nil,
     fontSize: CGFloat? = nil,
+    fontName: String? = nil,
     opacity: CGFloat? = nil,
     rotationDegrees: CGFloat? = nil,
     watermarkStyle: WatermarkStyle? = nil,
@@ -6433,6 +6472,7 @@ final class AnnotateState: ObservableObject {
         $0,
         strokeWidth: strokeWidth,
         fontSize: fontSize,
+        fontName: fontName,
         strokeColor: strokeColor,
         fillColor: fillColor,
         cornerRadius: cornerRadius,
@@ -6458,6 +6498,7 @@ final class AnnotateState: ObservableObject {
         id: annotation.id,
         strokeWidth: strokeWidth,
         fontSize: fontSize,
+        fontName: fontName,
         strokeColor: strokeColor,
         fillColor: fillColor,
         cornerRadius: cornerRadius,
@@ -6728,6 +6769,40 @@ final class AnnotateState: ObservableObject {
           }
         ) {
           self.rememberAnnotationFontSize(clampedSize, for: self.quickPropertiesTool)
+        }
+      }
+    )
+  }
+
+  var quickTextFontNameBinding: Binding<String> {
+    Binding(
+      get: { [weak self] in
+        guard let self else { return AnnotateFontCatalog.defaultStoredName }
+        return self.quickSelectionTargets(matching: {
+          switch $0 {
+          case .text, .watermark:
+            return true
+          default:
+            return false
+          }
+        }).first?.properties.fontName
+          ?? self.defaultAnnotationProperties(for: self.quickPropertiesTool).fontName
+      },
+      set: { [weak self] newName in
+        guard let self, !newName.isEmpty else { return }
+        if !self.updateQuickSelectionProperties(
+          fontName: newName,
+          recordsUndo: true,
+          matching: {
+            switch $0 {
+            case .text, .watermark:
+              return true
+            default:
+              return false
+            }
+          }
+        ) {
+          self.rememberAnnotationFontName(newName, for: self.quickPropertiesTool)
         }
       }
     )
@@ -7453,14 +7528,7 @@ nonisolated enum AnnotateTextLayout {
   static let maxHeight: CGFloat = 2000
 
   static func font(size: CGFloat, fontName: String? = nil) -> NSFont {
-    let clampedSize = min(max(size, 8), 144)
-
-    if let fontName,
-       let namedFont = NSFont(name: fontName, size: clampedSize) {
-      return namedFont
-    }
-
-    return NSFont.systemFont(ofSize: clampedSize)
+    AnnotateFontCatalog.font(named: fontName, size: size)
   }
 
   static func displayFont(size: CGFloat, fontName: String? = nil, scale: CGFloat) -> NSFont {

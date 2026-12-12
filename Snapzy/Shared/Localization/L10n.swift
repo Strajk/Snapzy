@@ -7039,6 +7039,46 @@ nonisolated enum L10n {
       defaultValue: "Text Style",
       comment: "Section title for annotate text styling controls"
     )
+    static let font = string(
+      "annotate.font",
+      defaultValue: "Font",
+      comment: "Label for annotate text font family controls"
+    )
+    static let fontBold = string(
+      "annotate.font-bold",
+      defaultValue: "Bold",
+      comment: "Tooltip for the annotate text bold toggle"
+    )
+    static let fontRegular = string(
+      "annotate.font-regular",
+      defaultValue: "Regular",
+      comment: "Label for the annotate text regular weight"
+    )
+    static let fontCategorySans = string(
+      "annotate.font-category-sans",
+      defaultValue: "Sans",
+      comment: "Section title for sans-serif annotate fonts"
+    )
+    static let fontCategorySerif = string(
+      "annotate.font-category-serif",
+      defaultValue: "Serif",
+      comment: "Section title for serif annotate fonts"
+    )
+    static let fontCategoryMono = string(
+      "annotate.font-category-mono",
+      defaultValue: "Mono",
+      comment: "Section title for monospaced annotate fonts"
+    )
+    static let fontCategoryHand = string(
+      "annotate.font-category-hand",
+      defaultValue: "Hand",
+      comment: "Section title for handwritten annotate fonts"
+    )
+    static let fontCategoryDisplay = string(
+      "annotate.font-category-display",
+      defaultValue: "Display",
+      comment: "Section title for display annotate fonts"
+    )
     static let textColor = string(
       "annotate.text-color",
       defaultValue: "Text Color",

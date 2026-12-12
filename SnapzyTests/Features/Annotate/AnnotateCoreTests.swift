@@ -4119,6 +4119,110 @@ final class AnnotateCoreTests: XCTestCase {
   }
 
   @MainActor
+  func testWatermarkCreationPropertiesCarryPickedFontNameIntoPreviewInputs() {
+    let state = makeAnnotateState(defaults: UserDefaultsFactory.make())
+    state.activateTool(.watermark)
+    state.quickTextFontNameBinding.wrappedValue = "HelveticaNeue"
+
+    let preview = state.annotationCreationProperties(for: .watermark)
+    XCTAssertEqual(preview.fontName, "HelveticaNeue")
+
+    let regular = AnnotateTextLayout.font(size: preview.fontSize, fontName: preview.fontName)
+    let bold = AnnotateTextLayout.font(size: preview.fontSize, fontName: "HelveticaNeue-Bold")
+    XCTAssertNotEqual(regular.fontName, bold.fontName)
+    XCTAssertFalse(NSFontManager.shared.traits(of: regular).contains(.boldFontMask))
+  }
+
+  @MainActor
+  func testFontNameDefaultAppliesAcrossTextAndWatermarkTools() {
+    let state = makeAnnotateState(defaults: UserDefaultsFactory.make())
+    state.activateTool(.text)
+
+    state.quickTextFontNameBinding.wrappedValue = "HelveticaNeue"
+
+    XCTAssertEqual(state.annotationCreationProperties(for: .text).fontName, "HelveticaNeue")
+    XCTAssertEqual(state.annotationCreationProperties(for: .watermark).fontName, "HelveticaNeue")
+
+    state.activateTool(.watermark)
+    XCTAssertEqual(state.quickTextFontNameBinding.wrappedValue, "HelveticaNeue")
+  }
+
+  @MainActor
+  func testSelectedItemFontNameDoesNotUpdateFutureToolDefaults() throws {
+    let state = makeAnnotateState(defaults: UserDefaultsFactory.make())
+    let annotation = AnnotationItem(
+      type: .text("Hello"),
+      bounds: CGRect(x: 0, y: 0, width: 120, height: 32),
+      properties: AnnotationProperties(fontSize: 18, fontName: "SF Pro")
+    )
+    state.annotations = [annotation]
+    state.setSelectedAnnotationIds([annotation.id])
+
+    state.quickTextFontNameBinding.wrappedValue = "Georgia"
+
+    XCTAssertEqual(try XCTUnwrap(state.annotations.first).properties.fontName, "Georgia")
+    XCTAssertEqual(state.annotationCreationProperties(for: .text).fontName, "SF Pro")
+    XCTAssertEqual(state.annotationCreationProperties(for: .watermark).fontName, "SF Pro")
+  }
+
+  @MainActor
+  func testUpdatingFontNameResizesTextAndRecordsUndo() throws {
+    let state = makeAnnotateState()
+    let annotation = AnnotationItem(
+      type: .text("The quick brown fox jumps over the lazy dog"),
+      bounds: CGRect(x: 20, y: 20, width: 148, height: 36),
+      properties: AnnotationProperties(fontSize: 28, fontName: "SF Pro")
+    )
+    state.annotations = [annotation]
+    state.selectedAnnotationId = annotation.id
+    let originalBounds = annotation.bounds
+
+    state.updateAnnotationProperties(id: annotation.id, fontName: "MarkerFelt-Thin", recordsUndo: true)
+
+    let updated = try XCTUnwrap(state.annotations.first)
+    XCTAssertEqual(updated.properties.fontName, "MarkerFelt-Thin")
+    XCTAssertNotEqual(updated.bounds, originalBounds)
+
+    state.undo()
+
+    let undone = try XCTUnwrap(state.annotations.first)
+    XCTAssertEqual(undone.properties.fontName, "SF Pro")
+    XCTAssertEqual(undone.bounds, originalBounds)
+  }
+
+  @MainActor
+  func testFontNameDefaultPersistsAcrossAnnotateStateInstances() {
+    let defaults = UserDefaultsFactory.make()
+    let firstState = makeAnnotateState(defaults: defaults)
+    firstState.activateTool(.text)
+    firstState.quickTextFontNameBinding.wrappedValue = "Menlo-Regular"
+
+    let reloadedState = makeAnnotateState(defaults: defaults)
+
+    XCTAssertEqual(reloadedState.annotationCreationProperties(for: .text).fontName, "Menlo-Regular")
+    XCTAssertEqual(reloadedState.annotationCreationProperties(for: .watermark).fontName, "Menlo-Regular")
+  }
+
+  @MainActor
+  func testQuickPropertiesSyncOffKeepsTextAndWatermarkFontNamesIndependent() {
+    let defaults = UserDefaultsFactory.make()
+    defaults.set(false, forKey: PreferencesKeys.annotateQuickPropertiesSyncEnabled)
+    let state = makeAnnotateState(defaults: defaults)
+
+    state.activateTool(.text)
+    state.quickTextFontNameBinding.wrappedValue = "Georgia"
+
+    XCTAssertEqual(state.annotationCreationProperties(for: .text).fontName, "Georgia")
+    XCTAssertEqual(state.annotationCreationProperties(for: .watermark).fontName, "SF Pro")
+
+    state.activateTool(.watermark)
+    state.quickTextFontNameBinding.wrappedValue = "Impact"
+
+    XCTAssertEqual(state.annotationCreationProperties(for: .text).fontName, "Georgia")
+    XCTAssertEqual(state.annotationCreationProperties(for: .watermark).fontName, "Impact")
+  }
+
+  @MainActor
   func testFontSizeDefaultAppliesAcrossTextAndWatermarkTools() {
     let state = makeAnnotateState(defaults: UserDefaultsFactory.make())
     state.activateTool(.text)
