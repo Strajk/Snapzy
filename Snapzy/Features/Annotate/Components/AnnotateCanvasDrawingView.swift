@@ -3310,7 +3310,8 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
         watermarkStyle: previewProperties.watermarkStyle,
         watermarkOpacity: previewProperties.opacity,
         watermarkRotationDegrees: previewProperties.rotationDegrees,
-        watermarkFontSize: previewProperties.fontSize
+        watermarkFontSize: previewProperties.fontSize,
+        watermarkFontName: previewProperties.fontName
       )
     }
   }
