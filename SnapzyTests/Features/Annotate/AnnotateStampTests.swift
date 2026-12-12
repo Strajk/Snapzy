@@ -87,12 +87,59 @@ final class AnnotateStampTests: XCTestCase {
   }
 
   func testDragFitsContentAndPinsTheStartCorner() throws {
-    let stamp = StampAnnotation(content: .emoji("👍"))
+    let stamp = StampAnnotation(content: .image(try pngStampImage(width: 40, height: 40)))
     // Drag left and down: a 60×20 box, square content → 20×20 pinned at the start corner.
     let item = try XCTUnwrap(AnnotationFactory.createAnnotation(
       tool: .stamp, from: CGPoint(x: 100, y: 100), to: CGPoint(x: 40, y: 80), path: [], context: context(stamp: stamp)
     ))
     XCTAssertEqual(item.bounds, CGRect(x: 80, y: 80, width: 20, height: 20))
+  }
+
+  func testEmojiDragGrowsAroundClickAndRemembersSize() throws {
+    let state = AnnotateState(defaults: UserDefaultsFactory.make())
+    Self.retainedStates.append(state)
+    let store = AnnotateStampStore.shared
+    let original = store.size
+    defer { store.size = original }
+    let stamp = StampAnnotation(content: .emoji("👍"))
+    let item = try XCTUnwrap(AnnotationFactory.createAnnotation(
+      tool: .stamp, from: CGPoint(x: 100, y: 100), to: CGPoint(x: 40, y: 80), path: [], context: context(stamp: stamp)
+    ))
+    XCTAssertEqual(item.bounds, CGRect(x: 40, y: 40, width: 120, height: 120))
+    state.noteStampPlaced(item)
+    XCTAssertEqual(state.stampDefaultSize, 120)
+  }
+
+  func testEmojiRecentsAndAliases() {
+    let defaults = UserDefaultsFactory.make()
+    let store = AnnotateStampStore(defaults: defaults)
+    XCTAssertEqual(store.current, .emoji("✅"))
+    XCTAssertEqual(store.size, 72)
+    XCTAssertEqual(store.quickEmoji, ["✅", "❌", "🔥", "👀", "💡", "🎉", "⚠️", "❤️"])
+    store.choose(.emoji("🚀"))
+    store.choose(.sticker(.approved))
+    let restored = AnnotateStampStore(defaults: defaults)
+    XCTAssertEqual(restored.quickEmoji.first, "🚀")
+    XCTAssertEqual(restored.quickEmoji.count, 8)
+    XCTAssertEqual(restored.current, .sticker(.approved))
+    XCTAssertTrue(AnnotateEmojiCatalog.search("ship").contains { $0.emoji == "🚀" })
+    XCTAssertTrue(AnnotateEmojiCatalog.search("done").contains { $0.emoji == "✅" })
+    XCTAssertEqual(AnnotateEmojiCatalog.category(of: "🚀"), .travel)
+  }
+
+  func testEmojiKeysOnlyOpenWithStampAndRepeatOpensSearch() {
+    let state = AnnotateState(defaults: UserDefaultsFactory.make())
+    Self.retainedStates.append(state)
+    state.selectedTool = .selection
+    XCTAssertFalse(state.handleEmojiSearchKey("/"))
+    state.activateTool(.stamp)
+    XCTAssertFalse(state.showsEmojiPicker)
+    XCTAssertTrue(state.handleEmojiSearchKey(":"))
+    state.showsEmojiPicker = false
+    state.activateTool(.stamp)
+    XCTAssertTrue(state.showsEmojiPicker)
+    state.activateTool(.selection)
+    XCTAssertFalse(state.showsEmojiPicker)
   }
 
   func testFittedRectNeverDistortsContent() {

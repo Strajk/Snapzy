@@ -555,7 +555,8 @@ struct AnnotateQuickPropertiesBar: View {
         AnnotateStampQuickControls(
           state: state,
           sliderWidth: density.sliderWidth,
-          groupSpacing: density.groupSpacing
+          groupSpacing: density.groupSpacing,
+          compact: !includesCounterHint
         )
       }
 

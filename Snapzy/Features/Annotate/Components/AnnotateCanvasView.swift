@@ -723,6 +723,8 @@ struct AnnotateCanvasView: View {
       return
     }
 
+    if state.handleEmojiSearchKey(char) { return }
+
     // Look up tool for this key
     guard let tool = AnnotateShortcutManager.shared.tool(for: lowered) else { return }
 
@@ -1003,7 +1005,12 @@ final class KeyEventNSView: NSView {
       super.keyDown(with: event)
       return
     }
-    onKey(char)
+    if event.characters == ":" || event.characters == "/" {
+      guard event.modifierFlags.intersection([.control, .option]).isEmpty else { return }
+      onKey(event.characters?.first ?? char)
+    } else {
+      onKey(char)
+    }
   }
 
   deinit {

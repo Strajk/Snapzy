@@ -465,6 +465,14 @@ final class InlineAreaAnnotateSession: ObservableObject {
   }
 
   func handleKeyEvent(_ event: NSEvent, source: InlineAreaKeyEventSource = .local) -> Bool {
+    // The local capture monitor runs before a popover's text field or Escape handler.
+    if state.showsEmojiPicker {
+      if event.type == .keyDown, event.keyCode == 53 {
+        state.showsEmojiPicker = false
+        return true
+      }
+      return false
+    }
     if let handled = handleIntelligenceKeyEvent(event, source: source) {
       return handled
     }

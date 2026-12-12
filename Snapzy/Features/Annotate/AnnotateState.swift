@@ -354,6 +354,7 @@ final class AnnotateState: ObservableObject {
 
   // MARK: - Tool State
 
+  @Published var showsEmojiPicker = false
   @Published var selectedTool: AnnotationToolType = .selection {
     didSet {
       // If user leaves crop by switching tool, restore sidebar if crop had auto-collapsed it.
@@ -7437,6 +7438,11 @@ final class AnnotateState: ObservableObject {
     } else if tool != .selection {
       clearInteractiveTextSelection()
     }
+    if tool == .stamp, selectedTool == .stamp, !isTranslateAreaSelecting {
+      showsEmojiPicker = true
+      return
+    }
+    showsEmojiPicker = false
     if isTranslateAreaSelecting {
       endTranslateAreaSelection()
     }

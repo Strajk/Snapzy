@@ -17,7 +17,7 @@ final class AnnotateStampStore: ObservableObject {
 
   static let sizeRange: ClosedRange<CGFloat> = 24 ... 480
   static let opacityRange: ClosedRange<CGFloat> = 0.2 ... 1
-  static let defaultSize: CGFloat = 120
+  static let defaultSize: CGFloat = 72
   static let maximumRecentCount = 16
 
   private enum Keys {
@@ -45,7 +45,7 @@ final class AnnotateStampStore: ObservableObject {
 
   init(defaults: UserDefaults = .standard) {
     self.defaults = defaults
-    current = defaults.string(forKey: Keys.current).flatMap(StampContent.init(recentKey:)) ?? .sticker(.approved)
+    current = defaults.string(forKey: Keys.current).flatMap(StampContent.init(recentKey:)) ?? .emoji("✅")
     recents = (defaults.stringArray(forKey: Keys.recents) ?? []).compactMap(StampContent.init(recentKey:))
     let storedSize = defaults.object(forKey: Keys.size) as? Double
     size = storedSize.map { min(max(CGFloat($0), Self.sizeRange.lowerBound), Self.sizeRange.upperBound) } ?? Self.defaultSize
@@ -56,6 +56,18 @@ final class AnnotateStampStore: ObservableObject {
     DispatchQueue.global(qos: .utility).async {
       _ = AnnotateEmojiCatalog.all
     }
+  }
+
+  /// Keep reactions within one click even when badges fill the mixed recents.
+  var quickEmoji: [String] {
+    var values = recents.compactMap { content -> String? in
+      if case .emoji(let glyph) = content { return glyph }
+      return nil
+    }
+    for glyph in ["✅", "❌", "🔥", "👀", "💡", "🎉", "⚠️", "❤️"] where !values.contains(glyph) {
+      values.append(glyph)
+    }
+    return Array(values.prefix(8))
   }
 
   /// The stamp new placements use, with the current style.
@@ -196,7 +208,7 @@ nonisolated enum AnnotateEmojiCatalog {
     guard !trimmed.isEmpty else { return all }
     let terms = trimmed.split(separator: " ").map(String.init)
     return all.filter { entry in
-      entry.emoji == trimmed || terms.allSatisfy { entry.name.contains($0) }
+      entry.emoji == trimmed || terms.allSatisfy { matches($0, entry: entry) }
     }
   }
 

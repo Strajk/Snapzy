@@ -10,6 +10,15 @@ import CoreGraphics
 import Foundation
 
 extension AnnotateState {
+  /// Explicitly assigned tool shortcuts take precedence over picker aliases.
+  func handleEmojiSearchKey(_ key: Character) -> Bool {
+    guard selectedTool == .stamp, editingTextAnnotationId == nil,
+          key == ":" || key == "/",
+          AnnotateShortcutManager.shared.tool(for: key) == nil else { return false }
+    showsEmojiPicker = true
+    return true
+  }
+
   // MARK: Creation
 
   var stampForNewAnnotation: StampAnnotation {
@@ -27,7 +36,11 @@ extension AnnotateState {
   /// Remembers what was placed so it heads the Recent row.
   func noteStampPlaced(_ item: AnnotationItem) {
     guard case .stamp(let stamp) = item.type else { return }
-    AnnotateStampStore.shared.noteUsed(stamp.content)
+    let store = AnnotateStampStore.shared
+    store.noteUsed(stamp.content)
+    if case .emoji = stamp.content, item.bounds.width != store.size {
+      store.size = item.bounds.width
+    }
   }
 
   // MARK: Quick properties
