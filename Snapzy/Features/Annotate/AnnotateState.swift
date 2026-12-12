@@ -4796,19 +4796,28 @@ final class AnnotateState: ObservableObject {
 
   @discardableResult
   func duplicateSelectedAnnotations() -> Bool {
-    guard editingTextAnnotationId == nil,
-          !selectedAnnotations.isEmpty else { return false }
+    duplicateAnnotations(
+      selectedAnnotations,
+      offset: clampedAnnotationOffset(
+        for: selectedAnnotations,
+        proposedOffset: Self.annotationDuplicationOffset
+      )
+    )
+  }
 
-    let sourceItems = selectedAnnotations
+  /// Inserts independent copies of `sourceItems` at `offset`. Option-drag uses
+  /// this so the original stays put and the copy follows the pointer; ⌘D uses
+  /// the same path with the fixed duplication offset.
+  @discardableResult
+  func duplicateAnnotations(_ sourceItems: [AnnotationItem], offset: CGSize, recordUndo: Bool = true) -> Bool {
+    guard editingTextAnnotationId == nil,
+          !sourceItems.isEmpty else { return false }
+
     let sourceAssetData: [UUID: Data] = Dictionary(uniqueKeysWithValues: sourceItems.compactMap { annotation in
       guard case .embeddedImage(let assetId) = annotation.type,
             let data = embeddedImageData(for: assetId) else { return nil }
       return (assetId, data)
     })
-    let offset = clampedAnnotationOffset(
-      for: sourceItems,
-      proposedOffset: Self.annotationDuplicationOffset
-    )
     let result = cloneAnnotations(
       sourceItems,
       offset: offset,
@@ -4816,7 +4825,7 @@ final class AnnotateState: ObservableObject {
     )
     guard !result.annotations.isEmpty else { return false }
 
-    appendClonedAnnotations(result)
+    appendClonedAnnotations(result, recordUndo: recordUndo)
     return true
   }
 
@@ -4995,8 +5004,8 @@ final class AnnotateState: ObservableObject {
     return result
   }
 
-  private func appendClonedAnnotations(_ result: AnnotationCloneResult) {
-    saveState()
+  private func appendClonedAnnotations(_ result: AnnotationCloneResult, recordUndo: Bool = true) {
+    if recordUndo { saveState() }
 
     embeddedImageAssets.merge(result.embeddedImageAssets) { _, new in new }
     embeddedImageSourceData.merge(result.embeddedImageData) { _, new in new }
@@ -5120,11 +5129,16 @@ final class AnnotateState: ObservableObject {
     isSynchronizingSelection = false
   }
 
-  func updateAnnotationBounds(id: UUID, bounds: CGRect) {
+  func updateAnnotationBounds(id: UUID, bounds: CGRect, fontSize: CGFloat? = nil) {
     guard let index = annotations.firstIndex(where: { $0.id == id }) else { return }
 
     let oldBounds = annotations[index].resizeBounds
     let normalizedBounds = bounds.standardized
+    if let fontSize, case .text = annotations[index].type {
+      // Command-resize commits a scaled point size with the box. Do not reflow
+      // height from content here — the dragged bounds are the source of truth.
+      annotations[index].properties.fontSize = AnnotateTextSize.clamped(fontSize)
+    }
     annotations[index] = annotations[index].applyingResizeBounds(normalizedBounds)
     refitTranslationAfterResize(at: index, oldBounds: oldBounds)
 

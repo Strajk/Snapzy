@@ -297,6 +297,40 @@ final class AnnotateSelectionEditingTests: XCTestCase {
   }
 
   @MainActor
+  func testDuplicateAnnotationsAtCustomOffsetLeavesOriginalsAndSelectsClones() throws {
+    let state = makeAnnotateState()
+    let rectangle = makeRectangle(CGRect(x: 40, y: 60, width: 50, height: 30))
+    let text = AnnotationItem(
+      type: .text("label"),
+      bounds: CGRect(x: 120, y: 80, width: 70, height: 24),
+      properties: AnnotationProperties(fontSize: 16)
+    )
+    let arrow = makeArrow(start: CGPoint(x: 20, y: 20), end: CGPoint(x: 80, y: 40), style: .straight)
+    state.annotations = [rectangle, text, arrow]
+
+    let offset = CGSize(width: 36, height: -18)
+    XCTAssertTrue(state.duplicateAnnotations([rectangle, text, arrow], offset: offset))
+
+    XCTAssertEqual(state.annotations.count, 6)
+    XCTAssertEqual(state.annotations[0].id, rectangle.id)
+    XCTAssertEqual(state.annotations[0].bounds, rectangle.bounds)
+    XCTAssertEqual(state.annotations[1].id, text.id)
+    XCTAssertEqual(state.annotations[2].id, arrow.id)
+
+    let clones = Array(state.annotations.suffix(3))
+    XCTAssertEqual(state.selectedAnnotationIds, Set(clones.map(\.id)))
+    XCTAssertEqual(clones[0].bounds.origin.x, rectangle.bounds.origin.x + offset.width, accuracy: 0.001)
+    XCTAssertEqual(clones[0].bounds.origin.y, rectangle.bounds.origin.y + offset.height, accuracy: 0.001)
+    XCTAssertEqual(clones[1].type, .text("label"))
+    XCTAssertEqual(clones[1].bounds.origin, CGPoint(x: 156, y: 62))
+    guard case .arrow(let clonedArrow) = clones[2].type else {
+      return XCTFail("Expected duplicated arrow")
+    }
+    XCTAssertEqual(clonedArrow.start, CGPoint(x: 56, y: 2))
+    XCTAssertEqual(clonedArrow.end, CGPoint(x: 116, y: 22))
+  }
+
+  @MainActor
   func testObjectCommandsAreNoOpWhileTextAnnotationIsBeingEditedOrUnselected() {
     let state = makeAnnotateState()
     let text = AnnotationItem(

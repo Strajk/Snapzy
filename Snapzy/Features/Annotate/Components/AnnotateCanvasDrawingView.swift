@@ -518,6 +518,8 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
   // event; final values are committed to state once on mouseUp.
   private var gestureOriginalItems: [UUID: AnnotationItem] = [:]
   private var gestureLocalItems: [UUID: AnnotationItem] = [:]
+  private var gestureDuplicateItems: [UUID: AnnotationItem] = [:]
+  private var isDuplicatingDrag = false
   private var gestureLastResizeBounds: CGRect?
   private var gestureLastPoint: CGPoint?
   private var gestureDidMutate = false
@@ -1518,7 +1520,8 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
        isDrawingStrokeGuaranteedInside(frozen) {
       return
     }
-    var footprints = gestureLocalItems.values.compactMap(AnnotateState.canvasFootprint(of:))
+    let moving = isDuplicatingDrag ? gestureDuplicateItems : gestureLocalItems
+    var footprints = moving.values.compactMap(AnnotateState.canvasFootprint(of:))
     if isDrawing, let preview = drawingPreviewItemForCanvasGrowth(),
        let footprint = AnnotateState.canvasFootprint(of: preview) {
       footprints.append(footprint)
@@ -1887,6 +1890,8 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
     )
     gestureOriginalItems = Dictionary(uniqueKeysWithValues: draggedItems.map { ($0.id, $0) })
     gestureLocalItems = gestureOriginalItems
+    gestureDuplicateItems = [:]
+    isDuplicatingDrag = false
     gestureLastResizeBounds = nil
     gestureLastPoint = nil
     gestureDidMutate = false
@@ -2047,11 +2052,8 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
 
     // Handle dragging annotation (in image coordinates). Mutates only
     // gesture-local copies; final bounds commit to state once on mouseUp.
+    // Option-drag leaves the original in place and previews a duplicate.
     if isDraggingAnnotation {
-      let activeIds = draggingAnnotationIds.isEmpty
-        ? Set(draggingAnnotationId.map { [$0] } ?? [])
-        : draggingAnnotationIds
-      guard let start = dragStart, !activeIds.isEmpty else { return }
       // Drawing-tool drags stay a click until the pointer passes the commit
       // threshold (display distance × zoom = screen points), so a jittery
       // click neither moves the item nor records an undo step. Once passed,
@@ -2060,50 +2062,7 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
         drawingToolGesture?.trackPointer(at: displayPoint, zoomLevel: state.zoomLevel)
         guard drawingToolGesture?.crossedDragThreshold == true else { return }
       }
-      let dx = imagePoint.x - start.x
-      let dy = imagePoint.y - start.y
-
-      for id in activeIds {
-        guard let originalBounds = originalBoundsByAnnotationId[id],
-              let original = gestureOriginalItems[id] else { continue }
-        let newBounds = CGRect(
-          origin: CGPoint(
-            x: originalBounds.origin.x + dx,
-            y: originalBounds.origin.y + dy
-          ),
-          size: originalBounds.size
-        )
-        gestureLocalItems[id] = original.applyingResizeBounds(newBounds)
-      }
-
-      // Combine free-canvas snapping resolves against the gesture-local copy
-      // so the gesture stays state-free until mouseUp commits.
-      if state.isCombineMode,
-         state.combineMode == .freeCanvas,
-         activeIds.count == 1,
-         let draggedID = activeIds.first,
-         let dragged = gestureLocalItems[draggedID],
-         case .embeddedImage = dragged.type {
-        let candidates = [state.sourceImageBounds] + state.annotations.compactMap { annotation -> CGRect? in
-          guard annotation.id != draggedID, case .embeddedImage = annotation.type else { return nil }
-          return annotation.bounds
-        }
-        if let snapped = CombineSnapping.resolve(
-          draggedBounds: dragged.bounds,
-          candidateBounds: candidates,
-          gap: state.combineGap,
-          tolerance: state.combineSnapTolerance
-        ) {
-          gestureLocalItems[draggedID] = dragged.applyingResizeBounds(snapped)
-        }
-      }
-      for id in activeIds {
-        guard let original = gestureOriginalItems[id],
-              let updated = gestureLocalItems[id] else { continue }
-        noteGestureMutation(original: original, updated: updated)
-      }
-      updateLiveCanvas()
-      invalidateLiveLayers()
+      applyAnnotationDrag(to: imagePoint, optionHeld: event.modifierFlags.contains(.option))
       return
     }
 
@@ -2141,12 +2100,20 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
 
   override func flagsChanged(with event: NSEvent) {
     if isResizingAnnotation,
-       let handle = activeResizeHandle, handle == .counterArrowTip || handle == .rotation,
-       let resizeId = resizingAnnotationId, let point = gestureLastPoint {
-      applyGestureResize(handle: handle, resizeId: resizeId, imagePoint: point, event: event)
+       let handle = activeResizeHandle,
+       let resizeId = resizingAnnotationId,
+       let imagePoint = gestureLastPoint {
+      applyGestureResize(handle: handle, resizeId: resizeId, imagePoint: imagePoint, event: event)
+      updateLiveCanvas()
       invalidateLiveLayers()
       return
     }
+
+    if isDraggingAnnotation, let imagePoint = gestureLastPoint {
+      applyAnnotationDrag(to: imagePoint, optionHeld: event.modifierFlags.contains(.option))
+      return
+    }
+
     guard isDrawing, dragStart != nil, drawingRawEndPoint != nil else {
       super.flagsChanged(with: event)
       refreshHoverCursorForModifierChange(event)
@@ -2200,6 +2167,112 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
   /// point is their product (mirrors the crop snapping tolerance).
   private var pointerToleranceInImagePoints: CGFloat {
     8 / max(displayScale * state.zoomLevel, 0.0001)
+  }
+
+  /// Option-drag duplicates: originals stay put, copies follow the pointer.
+  /// Releasing Option mid-drag turns it back into a regular move. Same
+  /// convention as Figma / Sketch / Keynote.
+  private func applyAnnotationDrag(to imagePoint: CGPoint, optionHeld: Bool) {
+    let activeIds = draggingAnnotationIds.isEmpty
+      ? Set(draggingAnnotationId.map { [$0] } ?? [])
+      : draggingAnnotationIds
+    guard let start = dragStart, !activeIds.isEmpty else { return }
+    let dx = imagePoint.x - start.x
+    let dy = imagePoint.y - start.y
+    gestureLastPoint = imagePoint
+
+    let wantsDuplicate = optionHeld && (gestureDidMutate || dx != 0 || dy != 0)
+    if wantsDuplicate != isDuplicatingDrag {
+      isDuplicatingDrag = wantsDuplicate
+      if !wantsDuplicate {
+        gestureDuplicateItems = [:]
+      }
+      // Originals re-enter or leave the static layers — those backing
+      // stores have to refresh, not just the live drag layer.
+      invalidateDrawing()
+    }
+
+    if isDuplicatingDrag {
+      applyDuplicateDragPreview(dx: dx, dy: dy, activeIds: activeIds)
+    } else {
+      applyMoveDragPreview(dx: dx, dy: dy, activeIds: activeIds)
+    }
+
+    applyCombineSnapIfNeeded(activeIds: activeIds)
+    updateLiveCanvas()
+    if isDuplicatingDrag {
+      gestureDidMutate = true
+      NSCursor.dragCopy.set()
+    } else {
+      for id in activeIds {
+        guard let original = gestureOriginalItems[id],
+              let updated = gestureLocalItems[id] else { continue }
+        noteGestureMutation(original: original, updated: updated)
+      }
+      NSCursor.closedHand.set()
+    }
+    invalidateLiveLayers()
+  }
+
+  private func applyMoveDragPreview(dx: CGFloat, dy: CGFloat, activeIds: Set<UUID>) {
+    for id in activeIds {
+      guard let originalBounds = originalBoundsByAnnotationId[id],
+            let original = gestureOriginalItems[id] else { continue }
+      let newBounds = originalBounds.offsetBy(dx: dx, dy: dy)
+      gestureLocalItems[id] = original.applyingResizeBounds(newBounds)
+    }
+  }
+
+  private func applyDuplicateDragPreview(dx: CGFloat, dy: CGFloat, activeIds: Set<UUID>) {
+    for id in activeIds {
+      guard let originalBounds = originalBoundsByAnnotationId[id],
+            let original = gestureOriginalItems[id] else { continue }
+      let newBounds = originalBounds.offsetBy(dx: dx, dy: dy)
+      var clone = gestureDuplicateItems[id] ?? original.duplicatedBy(dx: 0, dy: 0)
+      clone = clone.applyingResizeBounds(newBounds)
+      gestureDuplicateItems[id] = clone
+    }
+    gestureDuplicateItems = gestureDuplicateItems.filter { activeIds.contains($0.key) }
+  }
+
+  private func applyCombineSnapIfNeeded(activeIds: Set<UUID>) {
+    guard state.isCombineMode,
+          state.combineMode == .freeCanvas,
+          activeIds.count == 1,
+          let draggedID = activeIds.first else { return }
+
+    let dragged = isDuplicatingDrag
+      ? gestureDuplicateItems[draggedID]
+      : gestureLocalItems[draggedID]
+    guard let dragged, case .embeddedImage = dragged.type else { return }
+
+    let candidates = [state.sourceImageBounds] + state.annotations.compactMap { annotation -> CGRect? in
+      guard annotation.id != draggedID, case .embeddedImage = annotation.type else { return nil }
+      return annotation.bounds
+    }
+    guard let snapped = CombineSnapping.resolve(
+      draggedBounds: dragged.bounds,
+      candidateBounds: candidates,
+      gap: state.combineGap,
+      tolerance: state.combineSnapTolerance
+    ) else { return }
+
+    if isDuplicatingDrag {
+      gestureDuplicateItems[draggedID] = dragged.applyingResizeBounds(snapped)
+    } else {
+      gestureLocalItems[draggedID] = dragged.applyingResizeBounds(snapped)
+    }
+  }
+
+  private func commitDuplicateDrag(activeIds: Set<UUID>) {
+    let sources = state.annotations.filter { activeIds.contains($0.id) }
+    guard let firstSource = sources.first,
+          let clone = gestureDuplicateItems[firstSource.id] else { return }
+    let offset = CGSize(
+      width: clone.resizeBounds.origin.x - firstSource.resizeBounds.origin.x,
+      height: clone.resizeBounds.origin.y - firstSource.resizeBounds.origin.y
+    )
+    _ = state.duplicateAnnotations(sources, offset: offset, recordUndo: !gestureUndoCheckpointed)
   }
 
   /// Applies a resize gesture to the gesture-local copy only. Mirrors the
@@ -2303,21 +2376,36 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
       }()
       let proportional = event.modifierFlags.contains(.shift)
         || (state.isCombineMode && isEmbeddedImage)
+      // Option = resize from the original center (both opposite corners move).
+      // Command on text = scale the glyphs with the box, not just the wrap width.
+      let fromCenter = event.modifierFlags.contains(.option)
+      let scaleText = event.modifierFlags.contains(.command) && {
+        if case .text = original.type { return true }
+        return false
+      }()
       // Rotated items resize in their own unrotated frame, then shift so the
       // opposite corner stays where it was on screen.
       let transform = original.rotationTransform
       var newBounds = calculateResizedBounds(
         handle: handle,
         currentPoint: transform.map { imagePoint.applying($0.inverted()) } ?? imagePoint,
-        proportional: proportional
+        proportional: proportional,
+        fromCenter: fromCenter
       )
       if let transform {
         newBounds = AnnotationRotationGesture.anchoredBounds(forLocalResize: newBounds, originalTransform: transform)
       }
       gestureLastResizeBounds = newBounds
-      let updated = original.applyingResizeBounds(newBounds)
-      gestureLocalItems[resizeId] = updated
-      noteGestureMutation(original: original, updated: updated)
+      var resized = original.applyingResizeBounds(newBounds)
+      if scaleText {
+        resized.properties.fontSize = AnnotationResizeGeometry.scaledFontSize(
+          originalFontSize: original.properties.fontSize,
+          originalHeight: original.resizeBounds.height,
+          newHeight: newBounds.height
+        )
+      }
+      gestureLocalItems[resizeId] = resized
+      noteGestureMutation(original: original, updated: resized)
     }
   }
 
@@ -2412,7 +2500,16 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
           }
         default:
           if let lastBounds = gestureLastResizeBounds {
-            state.updateAnnotationBounds(id: resizeId, bounds: lastBounds)
+            let scaledFontSize: CGFloat? = {
+              guard let local = gestureLocalItems[resizeId],
+                    case .text = local.type,
+                    let original = gestureOriginalItems[resizeId],
+                    abs(local.properties.fontSize - original.properties.fontSize) > 0.5 else {
+                return nil
+              }
+              return local.properties.fontSize
+            }()
+            state.updateAnnotationBounds(id: resizeId, bounds: lastBounds, fontSize: scaledFontSize)
           }
         }
       }
@@ -2467,14 +2564,19 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
           blurCacheManager.invalidate(id: id)
         }
       }
-      // Commit gesture-local bounds once, synchronously, so the next draw is
-      // already at the final position (deferred commit caused old/new flicker).
-      if gestureDidMutate {
-        for id in activeIds {
-          guard let local = gestureLocalItems[id] else { continue }
-          state.updateAnnotationBounds(id: id, bounds: local.resizeBounds)
+      if isDuplicatingDrag, gestureDidMutate {
+        commitDuplicateDrag(activeIds: activeIds)
+      } else {
+        // Commit gesture-local bounds once, synchronously, so the next draw is
+        // already at the final position (deferred commit caused old/new flicker).
+        if gestureDidMutate {
+          for id in activeIds {
+            guard let local = gestureLocalItems[id] else { continue }
+            state.updateAnnotationBounds(id: id, bounds: local.resizeBounds)
+          }
         }
-      } else if let gesture, !gesture.crossedDragThreshold,
+      }
+      if let gesture, !gesture.crossedDragThreshold,
                 let textId = gesture.intent.textEditOnClickId,
                 state.annotations.contains(where: { $0.id == textId }) {
         // Text tool click on a text: edit it. A drag that moved nothing (it
@@ -2565,70 +2667,16 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
   private func calculateResizedBounds(
     handle: ResizeHandle,
     currentPoint: CGPoint,
-    proportional: Bool = false
+    proportional: Bool = false,
+    fromCenter: Bool = false
   ) -> CGRect {
-    let minSize: CGFloat = 20
-    var newBounds = originalBounds
-
-    switch handle {
-    case .topLeft:
-      let clampedX = min(currentPoint.x, originalBounds.maxX - minSize)
-      let clampedY = max(currentPoint.y, originalBounds.minY + minSize)
-      newBounds.origin.x = clampedX
-      newBounds.size.width = originalBounds.maxX - clampedX
-      newBounds.size.height = clampedY - originalBounds.minY
-    case .topRight:
-      let clampedX = max(currentPoint.x, originalBounds.minX + minSize)
-      let clampedY = max(currentPoint.y, originalBounds.minY + minSize)
-      newBounds.size.width = clampedX - originalBounds.minX
-      newBounds.size.height = clampedY - originalBounds.minY
-    case .bottomLeft:
-      let clampedX = min(currentPoint.x, originalBounds.maxX - minSize)
-      let clampedY = min(currentPoint.y, originalBounds.maxY - minSize)
-      newBounds.origin.x = clampedX
-      newBounds.origin.y = clampedY
-      newBounds.size.width = originalBounds.maxX - clampedX
-      newBounds.size.height = originalBounds.maxY - clampedY
-    case .bottomRight:
-      let clampedX = max(currentPoint.x, originalBounds.minX + minSize)
-      let clampedY = min(currentPoint.y, originalBounds.maxY - minSize)
-      newBounds.origin.y = clampedY
-      newBounds.size.width = clampedX - originalBounds.minX
-      newBounds.size.height = originalBounds.maxY - clampedY
-    case .lineStart, .lineEnd:
-      break
-    default:
-      break
-    }
-
-    guard proportional, originalBounds.width > 0, originalBounds.height > 0 else {
-      return newBounds
-    }
-
-    let aspectRatio = originalBounds.width / originalBounds.height
-    if newBounds.width / max(newBounds.height, 1) > aspectRatio {
-      newBounds.size.width = newBounds.height * aspectRatio
-    } else {
-      newBounds.size.height = newBounds.width / aspectRatio
-    }
-
-    switch handle {
-    case .topLeft:
-      newBounds.origin.x = originalBounds.maxX - newBounds.width
-      newBounds.origin.y = originalBounds.minY
-    case .topRight:
-      newBounds.origin.x = originalBounds.minX
-      newBounds.origin.y = originalBounds.minY
-    case .bottomLeft:
-      newBounds.origin.x = originalBounds.maxX - newBounds.width
-      newBounds.origin.y = originalBounds.maxY - newBounds.height
-    case .bottomRight:
-      newBounds.origin.x = originalBounds.minX
-      newBounds.origin.y = originalBounds.maxY - newBounds.height
-    default:
-      break
-    }
-    return newBounds.standardized
+    AnnotationResizeGeometry.resizedBounds(
+      original: originalBounds,
+      handle: handle,
+      currentPoint: currentPoint,
+      proportional: proportional,
+      fromCenter: fromCenter
+    )
   }
 
   // MARK: - Annotation Creation
@@ -2682,6 +2730,8 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
   private func clearGestureState() {
     gestureOriginalItems = [:]
     gestureLocalItems = [:]
+    gestureDuplicateItems = [:]
+    isDuplicatingDrag = false
     gestureLastResizeBounds = nil
     gestureLastPoint = nil
     gestureDidMutate = false
@@ -2770,9 +2820,14 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
   /// Current items for display: gesture-local copies shadow state items while
   /// a drag/resize is active.
   private func currentDisplayItems() -> [AnnotationItem] {
-    let items = gestureLocalItems.isEmpty
-      ? state.annotations
-      : state.annotations.map { gestureLocalItems[$0.id] ?? $0 }
+    let items: [AnnotationItem]
+    if isDuplicatingDrag {
+      items = state.annotations + state.annotations.compactMap { gestureDuplicateItems[$0.id] }
+    } else {
+      items = gestureLocalItems.isEmpty
+        ? state.annotations
+        : state.annotations.map { gestureLocalItems[$0.id] ?? $0 }
+    }
     // Holding ⌥ peeks at the source text under Auto Translate overlays.
     guard state.isPeekingOriginalTranslations else { return items }
     return items.filter { !$0.type.isTranslation }
@@ -2783,6 +2838,10 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
   private var gestureExcludedIds: Set<UUID> {
     if isResizingAnnotation {
       return resizingAnnotationId.map { [$0] } ?? []
+    }
+    if isDuplicatingDrag {
+      let cloneIds = Set(gestureDuplicateItems.values.map(\.id))
+      return cloneIds.count == 1 ? cloneIds : []
     }
     if isDraggingAnnotation {
       let ids = draggingAnnotationIds.isEmpty
@@ -2798,6 +2857,9 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
   /// Whether the dragged item gets its own live layer between the static
   /// below/above layers (exact z-order during the gesture).
   private var usesDragLayerSplit: Bool {
+    if isDuplicatingDrag {
+      return gestureDuplicateItems.count == 1
+    }
     guard isResizingAnnotation || isDraggingAnnotation else { return false }
     if isDraggingAnnotation, gestureExcludedIds.isEmpty { return false } // multi-item drag
     // Selection chrome is rendered in dedicated live layers, so it does not
@@ -2855,8 +2917,7 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
   private func magnifierBlurItems() -> [AnnotationItem] {
     guard state.annotations.contains(where: { if case .magnifier = $0.type { true } else { false } })
       || state.selectedTool == .magnifier else { return [] }
-    return state.annotations.compactMap { item in
-      let current = gestureLocalItems[item.id] ?? item
+    return currentDisplayItems().compactMap { current in
       if case .blur = current.type { return current }
       return nil
     }
@@ -2907,6 +2968,15 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
     }
 
     context.restoreGState()
+  }
+
+  /// During Option-drag the copies carry the selection chrome so the
+  /// originals stay put without handles.
+  private var displaySelectedIds: Set<UUID> {
+    if isDuplicatingDrag, !gestureDuplicateItems.isEmpty {
+      return Set(gestureDuplicateItems.values.map(\.id))
+    }
+    return state.selectedAnnotationIds
   }
 
   /// Unified Spotlight overlay pass (below annotations, above base image).
@@ -3206,8 +3276,9 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
       forScreenPoints: AnnotateSelectionChromeMetrics.handleSize
     )
     let imageDirtyRect = displayToImage(dirtyRect).insetBy(dx: -chromePadding, dy: -chromePadding)
+    let selected = displaySelectedIds
     for annotation in currentDisplayItems()
-    where state.isAnnotationSelected(annotation.id) && annotation.renderBounds.intersects(imageDirtyRect) {
+    where selected.contains(annotation.id) && annotation.renderBounds.intersects(imageDirtyRect) {
       draw(annotation, context)
     }
 
@@ -3802,13 +3873,17 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
     if state.selectedAnnotations.contains(where: {
       $0.containsPoint(imagePoint, baseTolerance: annotationHitToleranceInImagePoints)
     }) {
-      NSCursor.openHand.set()
+      setMoveOrCopyCursor(optionHeld: optionHeld)
       return
     }
 
     // Show hand cursor when hovering over any annotation (for move/resize)
     if hitTestAnnotation(at: imagePoint) != nil {
-      NSCursor.pointingHand.set()
+      if optionHeld {
+        NSCursor.dragCopy.set()
+      } else {
+        NSCursor.pointingHand.set()
+      }
       return
     }
 
@@ -3845,6 +3920,14 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
 
     // Default cursor
     NSCursor.arrow.set()
+  }
+
+  private func setMoveOrCopyCursor(optionHeld: Bool) {
+    if optionHeld || isDuplicatingDrag {
+      NSCursor.dragCopy.set()
+    } else {
+      NSCursor.openHand.set()
+    }
   }
 
   private func setCursorForHandle(_ handle: ResizeHandle) {

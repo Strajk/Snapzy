@@ -1322,6 +1322,51 @@ final class AnnotateCoreTests: XCTestCase {
   }
 
   @MainActor
+  func testCanvasOptionDuplicateAfterMoveUsesOneUndoStep() throws {
+    let state = makeAnnotateState()
+    let item = AnnotationItem(
+      type: .rectangle, bounds: CGRect(x: 50, y: 50, width: 80, height: 60), properties: AnnotationProperties()
+    )
+    state.annotations = [item]
+    state.selectedTool = .selection
+    let canvas = makeClickSelectCanvas(state: state)
+    let start = CGPoint(x: 80, y: 80)
+    let end = CGPoint(x: 200, y: 100)
+    click(canvas, at: start, modifierFlags: .option)
+    XCTAssertEqual(state.annotations.count, 1)
+    canvas.mouseDown(with: makeMouseEvent(type: .leftMouseDown, location: start))
+    canvas.mouseDragged(with: makeMouseEvent(type: .leftMouseDragged, location: CGPoint(x: 100, y: 90)))
+    canvas.mouseDragged(with: makeMouseEvent(type: .leftMouseDragged, location: end, modifierFlags: .option))
+    canvas.mouseUp(with: makeMouseEvent(type: .leftMouseUp, location: end, modifierFlags: .option))
+    XCTAssertEqual(state.annotations.map(\.bounds), [item.bounds, item.bounds.offsetBy(dx: 120, dy: 20)])
+    XCTAssertEqual(state.selectedAnnotationId, state.annotations.last?.id)
+    state.undo()
+    XCTAssertEqual(state.annotations.map(\.id), [item.id])
+    XCTAssertFalse(state.canUndo)
+  }
+
+  @MainActor
+  func testCanvasOptionShiftResizeFromCenter() throws {
+    let state = makeAnnotateState()
+    let item = AnnotationItem(
+      type: .rectangle, bounds: CGRect(x: 100, y: 100, width: 80, height: 60), properties: AnnotationProperties()
+    )
+    state.annotations = [item]
+    state.selectedTool = .selection
+    state.selectedAnnotationId = item.id
+    let canvas = makeClickSelectCanvas(state: state)
+    let start = CGPoint(x: 180, y: 160)
+    let end = CGPoint(x: 230, y: 190)
+    let flags: NSEvent.ModifierFlags = [.option, .shift]
+    canvas.mouseDown(with: makeMouseEvent(type: .leftMouseDown, location: start, modifierFlags: flags))
+    canvas.mouseDragged(with: makeMouseEvent(type: .leftMouseDragged, location: end, modifierFlags: flags))
+    canvas.mouseUp(with: makeMouseEvent(type: .leftMouseUp, location: end, modifierFlags: flags))
+    XCTAssertEqual(state.annotations.map(\.bounds), [CGRect(x: 60, y: 70, width: 160, height: 120)])
+    state.undo()
+    XCTAssertEqual(state.annotations.first?.bounds, item.bounds)
+  }
+
+  @MainActor
   func testCanvasResizeHandleTakesPriorityOverDrawingTool() throws {
     let state = makeAnnotateState()
     let existing = AnnotationItem(

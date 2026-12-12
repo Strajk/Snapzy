@@ -870,6 +870,18 @@ struct ShortcutsSettingsView: View {
       label: L10n.ShortcutOverlay.nudgeTenPixels,
       shortcut: "⇧ ← → ↑ ↓"
     )
+    ReadOnlyShortcutRow(
+      label: L10n.ShortcutOverlay.duplicateWhileDragging,
+      shortcut: "⌥ drag"
+    )
+    ReadOnlyShortcutRow(
+      label: L10n.ShortcutOverlay.resizeFromCenter,
+      shortcut: "⌥ resize"
+    )
+    ReadOnlyShortcutRow(
+      label: L10n.ShortcutOverlay.scaleTextSize,
+      shortcut: "⌘ resize"
+    )
   }
 
 
