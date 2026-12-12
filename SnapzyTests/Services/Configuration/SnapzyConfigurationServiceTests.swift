@@ -90,6 +90,30 @@ final class SnapzyConfigurationServiceTests: XCTestCase {
     XCTAssertEqual(document.value(at: "cloud", "share_link_style")?.stringValue, "descriptive")
   }
 
+  func testCloudObjectNamingRoundTripAndLegacyImport() throws {
+    let defaults = UserDefaultsFactory.make()
+    let source = """
+    [cloud]
+    provider = "\(CloudProviderType.cloudflareR2.rawValue)"
+    object_prefix = " /captures/ "
+    share_link_style = "short"
+    short_key_format = "hex8"
+    """
+    _ = SnapzyConfigurationImporter.importTOML(source, defaults: defaults)
+    _ = SnapzyConfigurationImporter.importTOML("[cloud]\nbucket = \"example\"", defaults: defaults)
+    let naming = CloudObjectNaming.stored(userDefaults: defaults)
+    let key = S3CloudProvider.generateObjectKey(
+      fileName: "private name.png", style: .stored(userDefaults: defaults), naming: naming
+    )
+    XCTAssertNotNil(key.range(of: #"^captures/[0-9a-f]{8}\.png$"#, options: .regularExpression))
+    let document = try SimpleTOMLParser.parse(SnapzyConfigurationExporter.exportTOML(defaults: defaults))
+    XCTAssertEqual(document.value(at: "cloud", "object_prefix")?.stringValue, "captures")
+    XCTAssertEqual(document.value(at: "cloud", "short_key_format")?.stringValue, "hex8")
+    for invalid in [" /// ", "../test", "a?b", "a&b", "a//b"] {
+      XCTAssertEqual(CloudObjectNaming(prefix: invalid).directory, "snapzy/")
+    }
+  }
+
   func testExportIncludesShareLinkStyleForObjectStorageOnly() throws {
     let defaults = UserDefaultsFactory.make()
     defaults.set(CloudProviderType.cloudflareR2.rawValue, forKey: PreferencesKeys.cloudProviderType)

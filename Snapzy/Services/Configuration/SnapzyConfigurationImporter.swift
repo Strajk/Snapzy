@@ -737,6 +737,12 @@ enum SnapzyConfigurationImporter {
     collectEnumString(&reader, "cloud", "expire_time", allowed: CloudExpireTime.allCases.map(\.rawValue), mutations: &mutations) {
       defaults.set($0, forKey: PreferencesKeys.cloudExpireTime)
     }
+    collectString(&reader, "cloud", "object_prefix", mutations: &mutations) {
+      defaults.set(CloudObjectNaming(prefix: $0).prefix, forKey: PreferencesKeys.cloudObjectPrefix)
+    }
+    collectEnumString(&reader, "cloud", "short_key_format", allowed: CloudObjectNaming.ShortFormat.allCases.map(\.rawValue), mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.cloudShortKeyFormat)
+    }
     collectEnumString(&reader, "cloud", "share_link_style", allowed: CloudShareLinkStyle.allCases.map(\.rawValue), mutations: &mutations) {
       defaults.set($0, forKey: PreferencesKeys.cloudShareLinkStyle)
     }

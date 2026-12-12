@@ -264,6 +264,8 @@ enum PreferencesKeys {
   static let cloudPasswordSkipped = "cloud.passwordSkipped"
   static let cloudUsageStatsCache = "cloud.usageStatsCache"
   nonisolated static let cloudUploadsFloatingPosition = "cloud.uploads.floatingPosition"
+  nonisolated static let cloudObjectPrefix = "cloud.objectPrefix"
+  nonisolated static let cloudShortKeyFormat = "cloud.shortKeyFormat"
   nonisolated static let cloudShareLinkStyle = "cloud.shareLinkStyle"
   static let cloudGoogleFolderId = "cloud.google.folderId"
   static let cloudGoogleAccountEmail = "cloud.google.accountEmail"

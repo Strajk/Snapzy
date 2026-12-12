@@ -431,6 +431,18 @@ final class CloudCoreTests: XCTestCase {
 
   // MARK: - Object Keys
 
+  func testLifecycleReportingRequiresAnEnabledRuleForTheCurrentPrefix() {
+    let rule = """
+    <Rule><ID>snapzy-auto-expire</ID><Filter><Prefix>captures/</Prefix></Filter>
+    <Status>Enabled</Status><Expiration><Days>7</Days></Expiration></Rule>
+    """
+    let data = Data(rule.utf8)
+    XCTAssertEqual(LifecycleRuleParser.parseSnapzyExpireDays(from: data, prefix: "captures/"), 7)
+    XCTAssertNil(LifecycleRuleParser.parseSnapzyExpireDays(from: data, prefix: "snapzy/"))
+    let disabled = Data(rule.replacingOccurrences(of: "Enabled", with: "Disabled").utf8)
+    XCTAssertNil(LifecycleRuleParser.parseSnapzyExpireDays(from: disabled, prefix: "captures/"))
+  }
+
   func testS3CloudProvider_generateObjectKey_short_isRandomAndUnderPrefix() {
     let keys = (0..<1000).map { _ in
       S3CloudProvider.generateObjectKey(fileName: "Snapzy_2026-11-04_15-27-49_181.png", style: .short)
