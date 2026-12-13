@@ -133,6 +133,9 @@ final class AreaSelectionController: NSObject {
   private var pointerTrackingTimer: Timer?
   private var requestedDisplayActivationIDs = Set<CGDirectDisplayID>()
   private var deferredBackdropDisplayIDs = Set<CGDirectDisplayID>()
+  private var captureModifiers = AreaCaptureModifiers(launchFlags: [])
+  private var localModifierMonitor: Any?
+  private var globalModifierMonitor: Any?
   private var manualSelectionStartPoint: CGPoint?
   private var manualSelectionCurrentPoint: CGPoint?
   private weak var manualSelectionSourceWindow: AreaSelectionWindow?
@@ -636,6 +639,7 @@ final class AreaSelectionController: NSObject {
     displayActivationHandler = onDisplayActivationRequested
     transitionRecaptureHandler = onTransitionRecapture
     self.allowsRepeatAreaCompletion = allowsRepeatAreaCompletion
+    captureModifiers = AreaCaptureModifiers(launchFlags: NSEvent.modifierFlags)
     requestedDisplayActivationIDs.removeAll()
     deferredBackdropDisplayIDs.removeAll()
     // Per-session recovery memory for the presentation watchdog (kept across mid-session
@@ -774,6 +778,16 @@ final class AreaSelectionController: NSObject {
 
     if selectionMode == .recording {
       installPendingClickMonitor()
+    }
+
+    if allowsRepeatAreaCompletion, !isLivePassthroughInputActive {
+      localModifierMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
+        self?.updateCaptureModifiers(event.modifierFlags)
+        return event
+      }
+      globalModifierMonitor = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
+        self?.updateCaptureModifiers(event.modifierFlags)
+      }
     }
 
     if keyboardOwnerDisplayID == nil || isLivePassthroughInputActive {
@@ -1559,6 +1573,10 @@ final class AreaSelectionController: NSObject {
   }
 
   private func removeEscapeMonitors() {
+    if let localModifierMonitor { NSEvent.removeMonitor(localModifierMonitor) }
+    if let globalModifierMonitor { NSEvent.removeMonitor(globalModifierMonitor) }
+    localModifierMonitor = nil
+    globalModifierMonitor = nil
     if let monitor = localEscapeMonitor {
       NSEvent.removeMonitor(monitor)
       localEscapeMonitor = nil
@@ -2203,12 +2221,17 @@ final class AreaSelectionController: NSObject {
           let current = manualSelectionCurrentPoint else {
       return nil
     }
-    return CGRect(
-      x: min(start.x, current.x),
-      y: min(start.y, current.y),
-      width: abs(current.x - start.x),
-      height: abs(current.y - start.y)
-    )
+    return captureModifiers.rect(from: start, to: current)
+  }
+
+  private func updateCaptureModifiers(_ flags: NSEvent.ModifierFlags) {
+    guard allowsRepeatAreaCompletion else { return }
+    let previous = captureModifiers.active
+    captureModifiers.update(flags)
+    if previous != captureModifiers.active, manualSelectionStartPoint != nil {
+      requestDisplayActivationForManualSelection()
+      renderManualSelectionIfNeeded()
+    }
   }
 
   private func installManualSelectionMonitorIfNeeded() {
@@ -2276,6 +2299,7 @@ final class AreaSelectionController: NSObject {
   /// Drag/up from an `NSEvent` monitor, applied at the event's own location.
   private func handleManualSelectionMonitorEvent(_ event: NSEvent, source: String) {
     let screenPoint = AreaSelectionPointerEndpoint.screenPoint(from: event)
+    updateCaptureModifiers(event.modifierFlags)
     switch event.type {
     case .leftMouseDragged:
       updateManualSelection(to: screenPoint)
@@ -2557,6 +2581,13 @@ extension AreaSelectionController: CaptureEventTapDelegate {
     MainActor.assumeIsolated {
       lastLivePassthroughPointerLocation = screenPoint
       handleLivePassthroughHover(at: appKitScreenPoint(fromQuartzGlobalPoint: screenPoint))
+    }
+  }
+
+  nonisolated func eventTapDidObserveModifiers(_ flags: CGEventFlags) {
+    MainActor.assumeIsolated {
+      guard isPresenting, isLivePassthroughInputActive else { return }
+      updateCaptureModifiers(NSEvent.ModifierFlags(rawValue: UInt(flags.rawValue)))
     }
   }
 

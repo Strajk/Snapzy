@@ -51,6 +51,7 @@ protocol CaptureEventTapDelegate: AnyObject {
   /// dismisses its hover UI because of) the pointer moving.
   func eventTapDidObserveMouseMoved(at screenPoint: CGPoint)
   /// Consumed events — underlying apps never see these.
+  func eventTapDidObserveModifiers(_ flags: CGEventFlags)
   func eventTapDidReceiveButton(_ kind: CaptureButtonEvent, at screenPoint: CGPoint)
   /// Key down/up. Returns `true` to consume the event, `false` to pass it through
   /// to the app beneath.
@@ -139,7 +140,7 @@ final class CaptureEventTapController {
       .mouseMoved,
       .leftMouseDown, .leftMouseUp, .leftMouseDragged,
       .rightMouseDown, .rightMouseUp, .rightMouseDragged,
-      .keyDown, .keyUp,
+      .keyDown, .keyUp, .flagsChanged,
       .scrollWheel,
     ]
     for eventType in eventTypes {
@@ -343,6 +344,10 @@ final class CaptureEventTapController {
       }
       return Unmanaged.passUnretained(event)
 
+    case .flagsChanged:
+      delegate?.eventTapDidObserveModifiers(event.flags)
+      return Unmanaged.passUnretained(event)
+
     case .mouseMoved:
       // Observe-then-consume: the delegate drives crosshair/magnifier/coordinate
       // updates from the move, but the event never reaches the app beneath —
@@ -355,6 +360,7 @@ final class CaptureEventTapController {
     case .leftMouseDown, .leftMouseUp, .leftMouseDragged,
          .rightMouseDown, .rightMouseUp, .rightMouseDragged:
       if let kind = CaptureButtonEvent(eventType: type) {
+        delegate?.eventTapDidObserveModifiers(event.flags)
         delegate?.eventTapDidReceiveButton(kind, at: event.location)
       }
       return nil

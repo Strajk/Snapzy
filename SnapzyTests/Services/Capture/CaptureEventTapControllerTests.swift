@@ -23,6 +23,7 @@ final class CaptureEventTapControllerTests: XCTestCase {
       movedPoints.append(screenPoint)
     }
 
+    func eventTapDidObserveModifiers(_ flags: CGEventFlags) {}
     func eventTapDidReceiveButton(_ kind: CaptureButtonEvent, at screenPoint: CGPoint) {
       buttonEvents.append((kind, screenPoint))
     }
