@@ -101,6 +101,7 @@ enum PreferencesKeys {
   /// Screen Ruler edge tolerance: smallest per-channel step (0–64) treated as an edge on
   /// noise-free UI (default 3); noisy backgrounds raise the threshold automatically.
   static let screenRulerEdgeTolerance = "screenRuler.edgeTolerance"
+  static let screenshotRecentAreaRects = "screenshot.recentAreaRects"
   static let screenshotLastAreaRect = "screenshot.lastAreaRect"
   static let scrollingCaptureShowHints = "scrollingCapture.showHints"
   static let backgroundCutoutAutoCropEnabled = "backgroundCutout.autoCropEnabled"
