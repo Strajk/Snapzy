@@ -125,6 +125,7 @@ final class QuickAccessGestureCharacterizationTests: XCTestCase {
   func testResolveEnd_hidesCardOnlyForActionsThatRemoveItFromStack() {
     let expectedWhenHidingOpenWindows: [QuickAccessActionKind: Bool] = [
       .copy: false,
+      .copyPath: false,
       .saveOrOpen: false,
       .dismiss: true,
       .delete: true,
@@ -135,6 +136,7 @@ final class QuickAccessGestureCharacterizationTests: XCTestCase {
     ]
     let expectedWhenKeepingOpenWindows: [QuickAccessActionKind: Bool] = [
       .copy: false,
+      .copyPath: false,
       .saveOrOpen: false,
       .dismiss: true,
       .delete: true,

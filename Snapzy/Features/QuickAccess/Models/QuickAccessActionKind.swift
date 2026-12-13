@@ -79,6 +79,7 @@ enum QuickAccessActionKind: String, CaseIterable, Codable, Hashable, Identifiabl
   case uploadToCloud
   case pinToScreen
   case optimize
+  case copyPath
   case collapseToEdge
 
   var id: String { rawValue }
@@ -92,6 +93,7 @@ enum QuickAccessActionKind: String, CaseIterable, Codable, Hashable, Identifiabl
     .uploadToCloud,
     .pinToScreen,
     .optimize,
+    .copyPath,
     .collapseToEdge,
   ]
 
@@ -106,7 +108,7 @@ enum QuickAccessActionKind: String, CaseIterable, Codable, Hashable, Identifiabl
 
   var displayStyle: QuickAccessActionDisplayStyle {
     switch self {
-    case .copy, .saveOrOpen:
+    case .copy, .copyPath, .saveOrOpen:
       return .primary
     case .dismiss, .delete, .edit, .uploadToCloud, .pinToScreen, .optimize, .collapseToEdge:
       return .corner
@@ -115,6 +117,8 @@ enum QuickAccessActionKind: String, CaseIterable, Codable, Hashable, Identifiabl
 
   var settingsTitle: String {
     switch self {
+    case .copyPath:
+      return L10n.Common.copyPath
     case .copy:
       return L10n.Common.copy
     case .saveOrOpen:
@@ -149,7 +153,7 @@ enum QuickAccessActionKind: String, CaseIterable, Codable, Hashable, Identifiabl
     switch self {
     case .dismiss, .delete:
       return true
-    case .copy, .saveOrOpen, .edit, .uploadToCloud, .pinToScreen, .optimize, .collapseToEdge:
+    case .copy, .copyPath, .saveOrOpen, .edit, .uploadToCloud, .pinToScreen, .optimize, .collapseToEdge:
       return false
     }
   }
@@ -162,6 +166,8 @@ enum QuickAccessActionKind: String, CaseIterable, Codable, Hashable, Identifiabl
 
   var systemImage: String {
     switch self {
+    case .copyPath:
+      return "doc.on.clipboard"
     case .copy:
       return "doc.on.doc"
     case .saveOrOpen:

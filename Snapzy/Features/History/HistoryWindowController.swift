@@ -25,12 +25,14 @@ final class HistoryWindow: NSWindow {
 
     let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
 
-    if event.keyCode == 8 && flags == .command {
+    if event.keyCode == 8 && (flags == .command || flags == [.command, .option]) {
       if isTextInputActive {
         return super.performKeyEquivalent(with: event)
       }
 
-      NotificationCenter.default.post(name: .historyCopySelection, object: self)
+      NotificationCenter.default.post(
+        name: .historyCopySelection, object: self, userInfo: ["paths": flags.contains(.option)]
+      )
       return true
     }
 
@@ -93,7 +95,7 @@ final class HistoryWindowController {
     HistoryFloatingManager.shared.hide()
   }
 
-  func copyToClipboard(_ records: [CaptureHistoryRecord]) {
+  func copyToClipboard(_ records: [CaptureHistoryRecord], paths: Bool = false) {
     let existingRecords = records.filter(\.fileExists)
     guard !existingRecords.isEmpty else {
       DiagnosticLogger.shared.log(
@@ -105,7 +107,9 @@ final class HistoryWindowController {
       return
     }
 
-    if existingRecords.count == 1, let record = existingRecords.first {
+    if paths {
+      guard ClipboardHelper.copyPaths(existingRecords.map(\.fileURL)) else { return }
+    } else if existingRecords.count == 1, let record = existingRecords.first {
       switch record.captureType {
       case .screenshot, .gif:
         ClipboardHelper.copyImage(from: record.fileURL)

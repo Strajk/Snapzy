@@ -25,6 +25,7 @@ final class QuickAccessActionShortcutStore: ObservableObject {
   /// hover router may consume an exact matching keystroke while a card is hovered.
   static let defaultShortcuts: [QuickAccessActionKind: ShortcutConfig] = [
     .copy: ShortcutConfig(keyCode: UInt32(kVK_ANSI_C), modifiers: UInt32(cmdKey)),
+    .copyPath: ShortcutConfig(keyCode: UInt32(kVK_ANSI_C), modifiers: UInt32(cmdKey | optionKey)),
     .saveOrOpen: ShortcutConfig(keyCode: UInt32(kVK_ANSI_S), modifiers: UInt32(cmdKey)),
     .edit: ShortcutConfig(keyCode: UInt32(kVK_ANSI_E), modifiers: UInt32(cmdKey)),
     .uploadToCloud: ShortcutConfig(keyCode: UInt32(kVK_ANSI_U), modifiers: UInt32(cmdKey)),

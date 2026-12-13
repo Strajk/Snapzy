@@ -1319,7 +1319,7 @@ final class QuickAccessManager: ObservableObject {
     }
   }
 
-  func saveItem(id: UUID) {
+  func saveItem(id: UUID, copyPath: Bool = false) {
     guard let item = items.first(where: { $0.id == id }) else {
       DiagnosticLogger.shared.log(
         .warning,
@@ -1370,13 +1370,18 @@ final class QuickAccessManager: ObservableObject {
           VideoEditorSessionStore.shared.persist(cachedVideoSessionData, for: savedURL)
         }
 
-        let captureType: CaptureType = item.isVideo ? .recording : .screenshot
-        PostCaptureActionHandler.shared.copyEditedCaptureToClipboardIfEnabled(
-          for: captureType,
-          url: savedURL
-        )
+        // The normal post-save copy would overwrite a path with image data.
+        if copyPath {
+          ClipboardHelper.copyPaths([savedURL])
+        } else {
+          let captureType: CaptureType = item.isVideo ? .recording : .screenshot
+          PostCaptureActionHandler.shared.copyEditedCaptureToClipboardIfEnabled(
+            for: captureType,
+            url: savedURL
+          )
+        }
 
-        if UserDefaults.standard.object(forKey: PreferencesKeys.quickAccessOpenInFinderAfterSave) as? Bool ?? true {
+        if !copyPath, UserDefaults.standard.object(forKey: PreferencesKeys.quickAccessOpenInFinderAfterSave) as? Bool ?? true {
           let fileAccess = fileAccessManager.beginAccessingURL(savedURL)
           defer { fileAccess.stop() }
           NSWorkspace.shared.selectFile(savedURL.path, inFileViewerRootedAtPath: "")
@@ -1388,6 +1393,7 @@ final class QuickAccessManager: ObservableObject {
           context: ["fileName": savedURL.lastPathComponent]
         )
       } else {
+        if copyPath { NSSound.beep() }
         DiagnosticLogger.shared.log(
           .error,
           .fileAccess,

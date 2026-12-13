@@ -131,7 +131,7 @@ struct HistoryFloatingContentView: View {
       }
       .onReceive(NotificationCenter.default.publisher(for: .historyCopySelection)) { notification in
         guard notification.object is HistoryFloatingPanel else { return }
-        copySelectedRecord()
+        copySelectedRecord(paths: notification.userInfo?["paths"] as? Bool == true)
       }
       .onReceive(NotificationCenter.default.publisher(for: .historyActivateSelection)) { notification in
         guard notification.object is HistoryFloatingPanel else { return }
@@ -902,9 +902,9 @@ struct HistoryFloatingContentView: View {
     manager.showExpanded(initialFilter: effectiveCompactFilter)
   }
 
-  private func copySelectedRecord() {
+  private func copySelectedRecord(paths: Bool = false) {
     if manager.presentationMode == .expanded, !expandedSelectedRecords.isEmpty {
-      HistoryWindowController.shared.copyToClipboard(expandedSelectedRecords)
+      HistoryWindowController.shared.copyToClipboard(expandedSelectedRecords, paths: paths)
       return
     }
 
@@ -913,7 +913,7 @@ struct HistoryFloatingContentView: View {
       let record = activeRecords.first(where: { $0.id == focusedID })
     else { return }
 
-    HistoryWindowController.shared.copyToClipboard([record])
+    HistoryWindowController.shared.copyToClipboard([record], paths: paths)
   }
 
   private func openSelectedRecord() {

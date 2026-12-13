@@ -904,6 +904,11 @@ nonisolated enum L10n {
   }
 
   enum Common {
+    static let copyPath = string(
+      "common.copyPath",
+      defaultValue: "Copy Path",
+      comment: "Copy the local file path as plain text"
+    )
     static let next = string(
       "common.next",
       defaultValue: "Next",

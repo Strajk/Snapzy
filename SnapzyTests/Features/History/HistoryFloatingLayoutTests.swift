@@ -282,6 +282,24 @@ final class HistoryFloatingLayoutTests: XCTestCase {
     XCTAssertTrue(textView.didReceiveArrowKeyDown)
   }
 
+  func testCopyPathShortcutInBothHistoryWindows() throws {
+    let frame = NSRect(x: 0, y: 0, width: 100, height: 100)
+    let windows: [NSWindow] = [
+      HistoryWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false),
+      HistoryFloatingPanel(contentRect: frame)
+    ]
+    for window in windows {
+      window.isReleasedWhenClosed = false
+      defer { window.close() }
+      let pathCopy = expectation(forNotification: .historyCopySelection, object: window) { notification in
+        notification.userInfo?["paths"] as? Bool == true
+      }
+      let event = try XCTUnwrap(makeArrowEvent(keyCode: 8, modifiers: [.command, .option]))
+      XCTAssertTrue(window.performKeyEquivalent(with: event))
+      wait(for: [pathCopy], timeout: 1)
+    }
+  }
+
   func testHistoryFloatingPanelKeepsEnterCopyAndDeleteRoutes() throws {
     let panel = HistoryFloatingPanel(contentRect: NSRect(x: 0, y: 0, width: 100, height: 100))
     let activation = expectation(forNotification: .historyActivateSelection, object: panel, handler: nil)
