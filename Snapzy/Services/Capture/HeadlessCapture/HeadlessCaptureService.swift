@@ -215,6 +215,8 @@ final class HeadlessCaptureService {
     switch result {
     case .success(let savedURL):
       url = savedURL
+    case .copiedToClipboard:
+      throw HeadlessCaptureError.captureFailed("Headless capture requires a file")
     case .failure(.permissionDenied):
       throw HeadlessCaptureError.permissionDenied
     case .failure(.unavailable(let reason)):

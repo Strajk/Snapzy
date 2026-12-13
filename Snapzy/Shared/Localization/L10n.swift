@@ -904,6 +904,11 @@ nonisolated enum L10n {
   }
 
   enum Common {
+    static let copyImageFailed = string(
+      "common.copyImageFailed",
+      defaultValue: "Could not copy the image to the clipboard",
+      comment: "Error when the pasteboard refuses image data"
+    )
     static let copyPath = string(
       "common.copyPath",
       defaultValue: "Copy Path",

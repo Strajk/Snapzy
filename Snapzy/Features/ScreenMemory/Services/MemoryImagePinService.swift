@@ -64,6 +64,9 @@ final class MemoryImagePinService {
 
     let result = await save(image, directory(), scale)
     switch result {
+    case .copiedToClipboard:
+      // A pin needs a file URL. Clipboard-only captures have no file to retain.
+      if !Task.isCancelled { showError(L10n.ScreenCapture.failedToWriteImageToDisk) }
     case .failure(let error):
       if !Task.isCancelled { showError(error.localizedDescription) }
     case .success(let url):

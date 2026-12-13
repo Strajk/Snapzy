@@ -216,17 +216,20 @@ nonisolated struct AreaSelectionResult {
   let displayID: CGDirectDisplayID
   let mode: SelectionMode
   let displayIDs: Set<CGDirectDisplayID>
+  let clipboardOnly: Bool
 
   init(
     target: AreaSelectionTarget,
     displayID: CGDirectDisplayID,
     mode: SelectionMode,
-    displayIDs: Set<CGDirectDisplayID>? = nil
+    displayIDs: Set<CGDirectDisplayID>? = nil,
+    clipboardOnly: Bool = false
   ) {
     self.target = target
     self.displayID = displayID
     self.mode = mode
     self.displayIDs = displayIDs ?? [displayID]
+    self.clipboardOnly = clipboardOnly
   }
 
   var rect: CGRect {

@@ -395,6 +395,7 @@ final class ScreenshotColorSpaceTests: XCTestCase {
     let url: URL
     switch result {
     case .success(let savedURL): url = savedURL
+    case .copiedToClipboard: throw CaptureError.captureFailed("Expected inline capture to save a file")
     case .failure(let error): throw error
     }
     let firstData = try Data(contentsOf: url)

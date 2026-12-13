@@ -42,6 +42,7 @@ private struct ShareableContentCacheEntry {
 /// Result type for capture operations
 enum CaptureResult {
   case success(URL)
+  case copiedToClipboard
   case failure(CaptureError)
 }
 
@@ -1146,6 +1147,8 @@ final class ScreenCaptureManager: ObservableObject {
         switch item.result {
         case .success(let url):
           saved.append((item.order, url))
+        case .copiedToClipboard:
+          assertionFailure("Only a manual area can be copied without a file")
         case .failure(let error):
           failures[item.displayID] = error
         }
@@ -1432,8 +1435,32 @@ final class ScreenCaptureManager: ObservableObject {
     scaleFactor: CGFloat? = nil,
     emitCompletion: Bool = true,
     context: CaptureContext = .empty,
-    captureOrigin: CGRect? = nil
+    captureOrigin: CGRect? = nil,
+    pasteboard: NSPasteboard? = nil
   ) async -> CaptureResult {
+    // Exit before sandbox access, naming, any disk writes and the completion
+    // publisher that feeds Quick Access, History and automatic uploads.
+    if context.clipboardOnly, context.postCaptureRouting == .standard {
+      let pngType = ImageFormat.png.utType
+      let png = await Task.detached(priority: .userInitiated) { () -> Data? in
+        let data = NSMutableData()
+        guard let normalized = ScreenshotColorSpace.normalizedForExport(image),
+              let destination = CGImageDestinationCreateWithData(data, pngType, 1, nil)
+        else { return nil }
+        CGImageDestinationAddImage(
+          destination, normalized, Self.imageDestinationProperties(for: .png, scaleFactor: scaleFactor)
+        )
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        return data as Data
+      }.value
+      guard let png else { return .failure(.captureFailed(L10n.ScreenCapture.failedToCreateImageFromFrame)) }
+      let board = pasteboard ?? .general
+      board.clearContents()
+      let copied = board.setData(png, forType: .png)
+      SnapzyPasteboardWrites.record(board)
+      return copied ? .copiedToClipboard : .failure(.captureFailed(L10n.Common.copyImageFailed))
+    }
+
     // Settings and config only offer formats this Mac can encode, but a synced or
     // hand-edited preference can still name one (AVIF on an older macOS). Fall back to PNG.
     let requestedFormat = format
@@ -1574,7 +1601,8 @@ final class ScreenCaptureManager: ObservableObject {
     format: ImageFormat = .png,
     scaleFactor: CGFloat? = nil,
     emitCompletion: Bool = true,
-    context: CaptureContext = .empty
+    context: CaptureContext = .empty,
+    pasteboard: NSPasteboard? = nil
   ) async -> CaptureResult {
     await saveImage(
       image,
@@ -1583,7 +1611,8 @@ final class ScreenCaptureManager: ObservableObject {
       format: format,
       scaleFactor: scaleFactor,
       emitCompletion: emitCompletion,
-      context: context
+      context: context,
+      pasteboard: pasteboard
     )
   }
 
