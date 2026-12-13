@@ -259,6 +259,11 @@ final class QuickAccessPanelController {
     panel?.reinstallMouseMonitors()
   }
 
+  /// A panel reference can survive while the panel slides out or is ordered out.
+  var acceptsCardShortcuts: Bool {
+    panel?.isVisible == true && !isDismissing
+  }
+
   /// Check if panel is currently visible
   var isVisible: Bool {
     panel != nil

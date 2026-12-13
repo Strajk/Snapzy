@@ -106,6 +106,27 @@ struct QuickAccessCardView: View {
       }
     }
     .accessibilityAddTraits(selectionIndex == nil ? [] : .isSelected)
+    .overlay {
+      if manager.keyboardTargetID == item.id {
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+          .strokeBorder(Color.accentColor, lineWidth: 3)
+          .background {
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+              .strokeBorder(.white.opacity(0.9), lineWidth: 5)
+          }
+          .overlay(alignment: selectionIndex == nil ? .top : .topLeading) {
+            Image(systemName: "keyboard.fill")
+              .font(.system(size: 12, weight: .semibold))
+              .foregroundStyle(.white)
+              .padding(.horizontal, 8)
+              .padding(.vertical, 4)
+              .background(Color.accentColor, in: Capsule())
+              .padding(.top, 6)
+          }
+          .allowsHitTesting(false)
+          .accessibilityHidden(true)
+      }
+    }
     .scaleEffect(
       reduceMotion ? 1 : QuickAccessCollapseSwipePolicy.cardScale(progress: collapseSwipeProgress),
       anchor: manager.position.isLeftSide ? .leading : .trailing
@@ -122,17 +143,8 @@ struct QuickAccessCardView: View {
       }
       onHover?(hovering)
 
-      // Arms/disarms the card action shortcuts for this card.
+      // Explicit pointer targeting takes precedence over the newest card.
       manager.setHoveredItem(id: item.id, hovering: hovering)
-
-      // Pause/resume countdown on hover if enabled
-      if manager.pauseCountdownOnHover {
-        if hovering {
-          manager.pauseCountdown(for: item.id)
-        } else {
-          manager.resumeCountdown(for: item.id)
-        }
-      }
     }
     .onTapGesture(count: 2) {
       handleDoubleClick()
@@ -463,20 +475,7 @@ struct QuickAccessCardView: View {
   }
 
   private func isActionEnabled(_ action: QuickAccessActionKind) -> Bool {
-    switch action {
-    case .pinToScreen:
-      return !item.isVideo
-    case .uploadToCloud:
-      return shouldShowCloudButton && !alreadyUploadedToCloud && !isCloudUploading
-    case .optimize:
-      // An open editor would write its own pixels back over the optimized file.
-      let isEditorOpen = item.isWindowOpen && !item.isPinned
-      return QuickAccessOptimizeStore.shared.canOptimize(item) && !isEditorOpen
-    case .copyPath:
-      return !isTempFile || !item.isWindowOpen
-    case .copy, .saveOrOpen, .dismiss, .delete, .edit, .collapseToEdge:
-      return true
-    }
+    item.supportsCardAction(action) && (action != .uploadToCloud || !isCloudUploading)
   }
 
   private func performAction(_ action: QuickAccessActionKind) {

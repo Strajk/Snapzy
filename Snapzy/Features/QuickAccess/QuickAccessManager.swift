@@ -40,8 +40,8 @@ final class QuickAccessManager: ObservableObject {
   @Published private(set) var items: [QuickAccessItem] = [] {
     didSet {
       refreshPanelInteractionMetrics()
-      invalidateHoverIfItemGone()
       pruneDragSelection()
+      refreshShortcutTargets()
       syncEdgePeeks()
     }
   }
@@ -77,6 +77,7 @@ final class QuickAccessManager: ObservableObject {
       UserDefaults.standard.set(hideCardWhenWindowOpen, forKey: Keys.hideCardWhenWindowOpen)
       refreshPanelInteractionMetrics()
       pruneDragSelection()
+      refreshShortcutTargets()
     }
   }
 
@@ -157,17 +158,13 @@ final class QuickAccessManager: ObservableObject {
     modifiers: UInt32(cmdKey)
   )
 
-  /// Card the pointer is currently over. Card action shortcuts are only live
-  /// while this is non-nil, so it must be cleared on every path that ends a hover.
-  ///
-  /// Deliberately NOT `@Published`: only this manager reads it (shortcut
-  /// targeting), and publishing it would invalidate every manager observer —
-  /// including `QuickAccessStackView` and all visible cards — on every hover
-  /// enter/exit, re-rendering the stack without changing anything visible.
+  // Hover alone need not invalidate the entire stack. Only explicit keyboard
+  // focus draws the selection ring and holds the visible cards' timers.
   private(set) var hoveredItemID: UUID?
+  @Published private(set) var keyboardTargetID: UUID?
+  private var shortcutsSuspended = false
+  private var shortcutObservers: Set<AnyCancellable> = []
 
-  /// Emits when a card action shortcut fires, targeted at the hovered card.
-  /// `QuickAccessCardView` owns the availability rules, so it runs the action.
   let cardShortcutTrigger = PassthroughSubject<QuickAccessCardShortcutTrigger, Never>()
 
   // MARK: - Configuration
@@ -220,9 +217,17 @@ final class QuickAccessManager: ObservableObject {
 
   private init() {
     loadSettings()
-    hoverShortcutRegistry.onTrigger = { [weak self] action in
-      self?.handleCardShortcut(action)
+    hoverShortcutRegistry.handleKey = { [weak self] event, canConsume in
+      self?.handleCardKey(event, canConsume: canConsume) ?? false
     }
+    QuickAccessActionShortcutStore.shared.$isEnabled
+      .filter { !$0 }
+      .sink { [weak self] _ in self?.setKeyboardTarget(nil) }
+      .store(in: &shortcutObservers)
+    NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didActivateApplicationNotification)
+      .receive(on: RunLoop.main)
+      .sink { [weak self] _ in self?.setKeyboardTarget(nil) }
+      .store(in: &shortcutObservers)
     edgePeekController.onRestore = { [weak self] id in
       self?.restoreCollapsedItem(id: id)
     }
@@ -1115,55 +1120,107 @@ final class QuickAccessManager: ObservableObject {
 
   // MARK: - Card Action Shortcuts
 
-  /// Single writer for hover state. Card action shortcuts shadow the frontmost
-  /// app's keyboard while registered, so hover-exit must always reach here.
+  private var shortcutIDs: [UUID] {
+    guard isEnabled, !shortcutsSuspended, panelController.acceptsCardShortcuts else { return [] }
+    return items.filter { $0.isShownInPanel(hideCardWhenWindowOpen: hideCardWhenWindowOpen) }
+      .prefix(maxVisibleItems).map(\.id)
+  }
+
+  private func refreshShortcutTargets() {
+    let ids = shortcutIDs
+    if let hoveredItemID, !ids.contains(hoveredItemID) { clearHoveredItem() }
+    if let keyboardTargetID, !ids.contains(keyboardTargetID) { setKeyboardTarget(nil) }
+    hoverShortcutRegistry.setPanelActive(!ids.isEmpty)
+  }
+
   func setHoveredItem(id: UUID, hovering: Bool) {
     if hovering {
-      guard items.contains(where: { $0.id == id }) else { return }
+      guard shortcutIDs.contains(id), hoveredItemID != id else { return }
+      // SwiftUI can deliver the new enter before the previous card's exit.
+      clearHoveredItem()
       hoveredItemID = id
-    } else {
-      guard hoveredItemID == id else { return }
-      hoveredItemID = nil
+      if pauseCountdownOnHover { pauseCountdown(for: id) }
+      // An actual pointer entry takes precedence. A stationary mouse must
+      // still allow the next arrow key to select a different card.
+      if keyboardTargetID != nil { setKeyboardTarget(id) }
+    } else if hoveredItemID == id {
+      clearHoveredItem()
     }
-    hoverShortcutRegistry.setHoverActive(hoveredItemID != nil)
   }
 
   func clearHoveredItem() {
-    guard hoveredItemID != nil else { return }
+    guard let old = hoveredItemID else { return }
     hoveredItemID = nil
-    hoverShortcutRegistry.setHoverActive(false)
+    if pauseCountdownOnHover { resumeCountdown(for: old) }
   }
 
-  /// A card can vanish under the pointer (countdown, delete, editor open) without
-  /// SwiftUI reporting hover-exit, which would leave the bindings registered.
-  private func invalidateHoverIfItemGone() {
-    guard let hoveredItemID else { return }
-    guard !items.contains(where: { $0.id == hoveredItemID }) else { return }
-    clearHoveredItem()
+  private func setKeyboardTarget(_ id: UUID?) {
+    guard keyboardTargetID != id else { return }
+    let wasFocused = keyboardTargetID != nil
+    keyboardTargetID = id
+    if id == nil {
+      for item in items { resumeCountdown(for: item.id) }
+    } else if !wasFocused {
+      for item in items { pauseCountdown(for: item.id) }
+    }
   }
 
-  private func handleCardShortcut(_ action: QuickAccessActionKind) {
-    guard let hoveredItemID, items.contains(where: { $0.id == hoveredItemID }) else { return }
-    guard QuickAccessActionConfigurationStore.shared.isEnabled(action) else { return }
+  private func canPerformShortcut(_ id: UUID, _ action: QuickAccessActionKind) -> Bool {
+    guard QuickAccessActionConfigurationStore.shared.isEnabled(action),
+          let item = items.first(where: { $0.id == id }),
+          item.processingState == .idle, !activityHoldItemIds.contains(id) else { return false }
+    return item.supportsCardAction(action)
+  }
 
-    cardShortcutTrigger.send(
-      QuickAccessCardShortcutTrigger(itemID: hoveredItemID, action: action)
+  func handleCardKey(_ event: NSEvent, canConsume: Bool) -> Bool {
+    // Ordinary typing never needs to inspect the panel or its bindings.
+    if event.modifierFlags.intersection([.command, .option, .control]).isEmpty {
+      guard keyboardTargetID != nil,
+            [kVK_Escape, kVK_LeftArrow, kVK_RightArrow, kVK_UpArrow, kVK_DownArrow]
+              .contains(Int(event.keyCode)) else { return false }
+    }
+    let context = QuickAccessShortcutContext(
+      ids: shortcutIDs,
+      hovered: keyboardTargetID == nil ? hoveredItemID : nil,
+      focused: keyboardTargetID
     )
-    DiagnosticLogger.shared.log(
-      .info,
-      .action,
-      "Quick access card action triggered via shortcut",
-      context: ["itemId": hoveredItemID.uuidString, "action": action.rawValue]
-    )
+    guard let command = context.command(
+      for: event, store: .shared, canConsume: canConsume,
+      allowAutomatic: !NSApp.isActive || NSApp.keyWindow == nil,
+      available: canPerformShortcut
+    ) else { return false }
+    if event.isARepeat { return true }
+    switch command {
+    case .focus(let id):
+      setKeyboardTarget(id)
+    case .action(let id, let action):
+      // Keep clipboard I/O and editor presentation off the event tap callback.
+      // Recheck the original target without retaining or replaying the key event.
+      DispatchQueue.main.async { [weak self] in
+        guard let self, self.shortcutIDs.contains(id), self.canPerformShortcut(id, action),
+              QuickAccessActionShortcutStore.shared.isEnabled,
+              QuickAccessActionShortcutStore.shared.isEnabled(for: action) else { return }
+        self.cardShortcutTrigger.send(QuickAccessCardShortcutTrigger(itemID: id, action: action))
+        if self.keyboardTargetID == id { self.setKeyboardTarget(nil) }
+        DiagnosticLogger.shared.log(
+          .info, .action, "Quick access card action triggered via shortcut",
+          context: ["itemId": id.uuidString, "action": action.rawValue]
+        )
+      }
+    }
+    return true
   }
 
   func suspendForCapture() {
-    clearHoveredItem()
+    shortcutsSuspended = true
+    refreshShortcutTargets()
     panelController.suspendMouseMonitors()
     pinWindowManager.suspendAllMouseMonitors()
   }
 
   func resumeAfterCapture() {
+    shortcutsSuspended = false
+    refreshShortcutTargets()
     panelController.resumeMouseMonitors()
     pinWindowManager.resumeAllMouseMonitors()
   }
@@ -1429,6 +1486,7 @@ final class QuickAccessManager: ObservableObject {
       itemCount: visiblePanelItemCount,
       scale: CGFloat(overlayScale)
     )
+    refreshShortcutTargets()
     installEditHotKeyIfNeeded()
     DiagnosticLogger.shared.log(
       .debug,
@@ -1451,7 +1509,9 @@ final class QuickAccessManager: ObservableObject {
   }
 
   private func hidePanel() {
+    hoverShortcutRegistry.setPanelActive(false)
     clearHoveredItem()
+    setKeyboardTarget(nil)
     removeEditHotKey()
     panelController.hide()
   }
@@ -1662,8 +1722,8 @@ final class QuickAccessManager: ObservableObject {
   }
 
   func isItemCountdownHeld(_ id: UUID) -> Bool {
-    dragSelection.contains(id) || activityHoldItemIds.contains(id)
-      || isItemPausedByEditing(id) || isItemCollapsed(id)
+    dragSelection.contains(id) || keyboardTargetID != nil || (pauseCountdownOnHover && hoveredItemID == id)
+      || activityHoldItemIds.contains(id) || isItemPausedByEditing(id) || isItemCollapsed(id)
   }
 
   private func isItemCollapsed(_ id: UUID) -> Bool {

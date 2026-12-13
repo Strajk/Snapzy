@@ -2800,7 +2800,7 @@ nonisolated enum L10n {
     static func quickAccessShadowsGlobal(_ displayName: String) -> String {
       format(
         "shortcut-validation.quick-access-shadows-global",
-        defaultValue: "Overrides %@ while you hover a card.",
+        defaultValue: "Overrides %@ while this card shortcut is active.",
         comment: "Validation warning when a Quick Access card shortcut matches a global shortcut. %@ is the global action name.",
         displayName
       )
@@ -4679,15 +4679,55 @@ nonisolated enum L10n {
       defaultValue: "Open the editor for the most recent capture while its preview is showing",
       comment: "Description for the edit latest capture shortcut"
     )
+    static let activation = string(
+      "preferences-shortcuts.card-activation",
+      defaultValue: "Shortcut activation",
+      comment: "Quick Access card shortcut activation settings"
+    )
+    static let recommended = string(
+      "preferences-shortcuts.card-recommended",
+      defaultValue: "Recommended",
+      comment: "Quick Access card shortcut activation settings"
+    )
+    static let whileVisible = string(
+      "preferences-shortcuts.card-visible",
+      defaultValue: "While visible",
+      comment: "Quick Access card shortcut activation settings"
+    )
+    static let keyboardFocus = string(
+      "preferences-shortcuts.card-focus",
+      defaultValue: "Keyboard focus",
+      comment: "Quick Access card shortcut activation settings"
+    )
+    static let hoverOrFocus = string(
+      "preferences-shortcuts.card-hover",
+      defaultValue: "Hover or focus",
+      comment: "Quick Access card shortcut activation settings"
+    )
+    static let inherit = string(
+      "preferences-shortcuts.card-inherit",
+      defaultValue: "Default",
+      comment: "Quick Access card shortcut activation settings"
+    )
+    static let focusCard = string(
+      "preferences-shortcuts.card-focus-card",
+      defaultValue: "Focus latest thumbnail",
+      comment: "Quick Access card shortcut activation settings"
+    )
+    static let focusHelp = string(
+      "preferences-shortcuts.card-focus-help",
+      defaultValue: "Use the arrow keys to switch cards. Escape releases focus. The countdown pauses while focused.",
+      comment: "Quick Access card shortcut activation settings"
+    )
+    static let activationHelp = string(
+      "preferences-shortcuts.card-activation-help",
+      defaultValue: "Recommended enables Copy Path, Edit and Upload while a thumbnail is visible. Other actions need hover or focus. Choose a different rule for any action below.",
+      comment: "Quick Access card shortcut activation settings"
+    )
     static let cardActionsSection = string(
       "preferences-shortcuts.card-actions-section",
       defaultValue: "Quick Access Card Actions",
       comment: "Shortcuts preferences section title for hover-activated Quick Access card actions"
-    )
-    static let cardActionsSectionDescription = string(
-      "preferences-shortcuts.card-actions-section-description",
-      defaultValue: "Hover a Quick Access card, then press a shortcut to run that action. These keys only work while the pointer is over a card.",
-      comment: "Description for the Quick Access card action shortcuts section"
     )
     static let cardActionsEnableTitle = string(
       "preferences-shortcuts.card-actions-enable-title",
@@ -4698,11 +4738,6 @@ nonisolated enum L10n {
       "preferences-shortcuts.card-actions-enable-description",
       defaultValue: "Turn every card shortcut on or off at once",
       comment: "Description for the master toggle of Quick Access card action shortcuts"
-    )
-    static let cardActionsHoverFootnote = string(
-      "preferences-shortcuts.card-actions-hover-footnote",
-      defaultValue: "Active only while hovering a card",
-      comment: "Footnote shown on each Quick Access card action shortcut row"
     )
     static let recorderHint = string(
       "preferences-shortcuts.recorder-hint",
@@ -4806,7 +4841,7 @@ nonisolated enum L10n {
     )
     static let quickAccessPageDescription = string(
       "preferences-shortcuts.quick-access-page-description",
-      defaultValue: "Edit the latest capture and act on the card you hover.",
+      defaultValue: "Choose when thumbnail shortcuts work.",
       comment: "Shortcuts overview card subtitle"
     )
     static let annotateActionsPageDescription = string(

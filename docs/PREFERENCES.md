@@ -120,7 +120,7 @@ Sidebar tab after Annotate (deep link `snapzy://settings/ai`, aliases `ask`, `as
 
 - Master toggle (`shortcutsEnabled`).
 - Grouped recorders with per-shortcut enable toggles and per-section Reset: Capture, Recording, Tools, History, Quick Access, Quick Access Card Actions, Annotate Actions, Annotate Tool Keys, Annotate Reference (read-only), Video Editor Actions (Ask AI, ⌘K); Reset to Defaults (all).
-- Quick Access Card Actions (`PreferencesQuickAccessActionShortcutsSection.swift`): master toggle plus one recorder per card action, active only while a card is hovered.
+- Quick Access Card Actions (`PreferencesQuickAccessActionShortcutsSection.swift`): master toggle, focus shortcut, default activation rule and individual action shortcuts with optional activation overrides. See [Quick Access shortcuts](SHORTCUTS.md#quick-access-card-action-shortcuts).
 - System-conflict guidance via `SystemScreenshotShortcutManager`.
 - Full mechanics and default bindings: [SHORTCUTS.md](SHORTCUTS.md).
 

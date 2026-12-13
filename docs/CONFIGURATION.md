@@ -372,11 +372,17 @@ enabled = false
 key = "return"
 modifiers = ["command"]
 
+[shortcuts.quick_access.focus_card]
+key = "K"
+modifiers = ["option", "control"]
+
 [shortcuts.quick_access.card_actions]
 enabled = true
+activation = "recommended"
 
 [shortcuts.quick_access.card_actions.copy]
 enabled = true
+activation = "inherit"
 key = "C"
 modifiers = ["command"]
 
@@ -386,7 +392,13 @@ key = "delete"
 modifiers = ["command"]
 ```
 
-`card_actions` covers every Quick Access card action (`copy`, `save_or_open`,
+`recommended` makes Copy Path, Edit and Upload available while a thumbnail is
+visible. Other shortcuts require hover or keyboard focus. Choose `hover` (hover or
+focus), `visible` or `focus` (keyboard focus only) for the group or an individual
+action. An action set to `inherit` follows the group. The `focus_card` binding
+must be distinct from every action binding. See [Quick Access shortcuts](SHORTCUTS.md#quick-access-card-action-shortcuts).
+
+`card_actions` covers every Quick Access card action (`copy`, `copy_path`, `save_or_open`,
 `dismiss`, `delete`, `edit`, `upload_to_cloud`, `pin_to_screen`, `optimize`,
 `collapse_to_edge`). Each entry needs
 `⌘`, `⌥`, or `⌃` in `modifiers` — bare and shift-only combos are rejected on import,

@@ -165,12 +165,11 @@ final class ShortcutValidationService {
     return .accept(issue: nil)
   }
 
-  /// Quick Access card actions live in their own namespace: they are only
-  /// registered while a card is hovered, so they may reuse Annotate keys. They do
-  /// shadow global shortcuts during hover, which is a warning rather than a block.
+  /// Card actions and the keyboard focus shortcut share a namespace.
+  /// A nil action represents the focus shortcut itself.
   func validateQuickAccessActionShortcut(
     _ config: ShortcutConfig?,
-    for action: QuickAccessActionKind
+    for action: QuickAccessActionKind?
   ) -> ShortcutValidationDecision {
     guard let config else { return .accept(issue: nil) }
 
@@ -188,11 +187,18 @@ final class ShortcutValidationService {
       ))
     }
 
+    if action != nil, QuickAccessActionShortcutStore.shared.focusShortcut == config {
+      return .reject(issue: ShortcutValidationIssue(
+        severity: .error,
+        message: L10n.ShortcutValidation.alreadyUsedBy(L10n.PreferencesShortcuts.focusCard)
+      ))
+    }
+
     if let conflictAction = conflictingQuickAccessActionShortcut(for: config, excluding: action) {
       return .reject(issue: ShortcutValidationIssue(
         severity: .error,
         message: L10n.ShortcutValidation.alreadyUsedBy(conflictAction.settingsTitle),
-        swapProposal: ShortcutSwapProposal(owner: .quickAccessAction(conflictAction), value: .combo(config))
+        swapProposal: action == nil ? nil : ShortcutSwapProposal(owner: .quickAccessAction(conflictAction), value: .combo(config))
       ))
     }
 
@@ -354,11 +360,11 @@ final class ShortcutValidationService {
 
   private func conflictingQuickAccessActionShortcut(
     for config: ShortcutConfig,
-    excluding excludedAction: QuickAccessActionKind
+    excluding excludedAction: QuickAccessActionKind?
   ) -> QuickAccessActionKind? {
     QuickAccessActionKind.allCases.first(where: {
       $0 != excludedAction
-        && QuickAccessActionShortcutStore.shared.isEnabled(for: $0)
+        && (excludedAction == nil || QuickAccessActionShortcutStore.shared.isEnabled(for: $0))
         && QuickAccessActionShortcutStore.shared.shortcut(for: $0) == config
     })
   }
