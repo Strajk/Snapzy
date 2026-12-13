@@ -2,21 +2,8 @@
 //  QuickAccessHoverShortcutRegistry.swift
 //  Snapzy
 //
-//  Routes Quick Access card action shortcuts only while the pointer is over a
-//  card, with exact key/modifier matching.
-//
-//  The Quick Access panel is a non-activating panel (`canBecomeKey == false`), so
-//  keyboard events never route to it — the frontmost app owns the keyboard while
-//  the user hovers a card. The previous Carbon path consumed registered card
-//  events by action ID without an application-level exact-match/pass-through
-//  gate. The event-tap path below sees the complete event and consumes only an
-//  exact registered binding. When Accessibility is unavailable, the passive
-//  monitor fallback never consumes events; external-app delivery and action
-//  triggering are therefore best-effort.
-//
-//  Because these bindings shadow the frontmost app while registered, every path
-//  that ends a hover must tear them down. `QuickAccessManager` owns the hover
-//  state and is the single caller of `setHoverActive`.
+//  Only an exact, currently actionable binding may shadow the foreground app.
+//  This panel never becomes key. The manager owns target selection and teardown.
 //
 
 import AppKit
@@ -25,30 +12,28 @@ import Foundation
 
 @MainActor
 final class QuickAccessHoverShortcutRegistry {
-  /// Called on the main actor when a registered binding fires.
-  var onTrigger: ((QuickAccessActionKind) -> Void)?
+  /// The second argument is false for passive events from another app.
+  var handleKey: ((NSEvent, Bool) -> Bool)?
 
   private let store: QuickAccessActionShortcutStore
   private var eventTap: CFMachPort?
   private var runLoopSource: CFRunLoopSource?
   private var globalKeyMonitor: Any?
   private var localKeyMonitor: Any?
-  private var isHoverActive = false
+  private var isPanelActive = false
   private var isRegistered = false
   private var pendingDisarm: DispatchWorkItem?
-  private var storeObservers: Set<AnyCancellable> = []
+  private var storeObserver: AnyCancellable?
 
-  /// Delay before the event tap/monitors are physically removed after hover ends.
-  ///
-  /// Moving the pointer between cards produces an exit+enter pair within
-  /// milliseconds. Coalescing keeps the routing infrastructure alive across
-  /// that transition; `isHoverActive` still gates every trigger and unmatched
-  /// events are always returned to the system.
+  /// Reuse the tap for rapid captures. The logical gate closes immediately.
   private static let disarmDelay: TimeInterval = 0.25
 
   init(store: QuickAccessActionShortcutStore? = nil) {
     self.store = store ?? .shared
-    observeStore()
+    storeObserver = self.store.$isEnabled.dropFirst().sink { [weak self] enabled in
+      guard let self, self.isPanelActive else { return }
+      if enabled { self.arm() } else { self.unregisterAll() }
+    }
   }
 
   deinit {
@@ -72,26 +57,24 @@ final class QuickAccessHoverShortcutRegistry {
     }
   }
 
-  // MARK: - Hover lifecycle
+  // MARK: - Panel lifecycle
 
-  func setHoverActive(_ active: Bool) {
-    guard active != isHoverActive else { return }
-    isHoverActive = active
-    if active {
+  func setPanelActive(_ active: Bool) {
+    guard active != isPanelActive else { return }
+    isPanelActive = active
+    if active && store.isEnabled {
       arm()
     } else {
       scheduleDisarm()
     }
   }
 
-  /// Registers bindings unless they are still registered from the current hover
-  /// session — the common case when the pointer moves directly between cards.
   private func arm() {
     if let pendingDisarm {
       pendingDisarm.cancel()
       self.pendingDisarm = nil
     }
-    guard !isRegistered else { return }
+    guard !isRegistered, !AppLaunchPolicy().isNonInteractiveTestHost else { return }
     registerAll()
   }
 
@@ -99,7 +82,7 @@ final class QuickAccessHoverShortcutRegistry {
     pendingDisarm?.cancel()
     let work = DispatchWorkItem { [weak self] in
       MainActor.assumeIsolated {
-        guard let self, !self.isHoverActive else { return }
+        guard let self, !self.isPanelActive else { return }
         self.pendingDisarm = nil
         self.unregisterAll()
       }
@@ -108,23 +91,8 @@ final class QuickAccessHoverShortcutRegistry {
     DispatchQueue.main.asyncAfter(deadline: .now() + Self.disarmDelay, execute: work)
   }
 
-  /// Re-applies the current bindings without changing hover state. Used when the
-  /// user edits a shortcut while a card happens to be hovered.
-  func refreshRegistration() {
-    guard isHoverActive else { return }
-    unregisterAll()
-    registerAll()
-  }
-
-  // MARK: - Registration
-
   private func registerAll() {
-    guard !store.activeBindings.isEmpty else {
-      isRegistered = true
-      return
-    }
-
-    if installEventTap() {
+    if AXIsProcessTrusted(), installEventTap() {
       isRegistered = true
       return
     }
@@ -190,14 +158,14 @@ final class QuickAccessHoverShortcutRegistry {
     globalKeyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) {
       [weak self] event in
       MainActor.assumeIsolated {
-        _ = self?.handleObservedKeyDown(event)
+        _ = self?.route(event, canConsume: false)
       }
     }
 
     localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) {
       [weak self] event in
       let handled = MainActor.assumeIsolated {
-        self?.handleObservedKeyDown(event) ?? false
+        self?.route(event, canConsume: true) ?? false
       }
       // Local monitors may consume an exact action for Snapzy's own windows;
       // the global monitor is observational and cannot consume external-app
@@ -226,74 +194,18 @@ final class QuickAccessHoverShortcutRegistry {
       return Unmanaged.passUnretained(event)
     }
 
-    guard type == .keyDown,
-          isHoverActive,
-          let keyEvent = NSEvent(cgEvent: event),
-          let action = Self.matchingAction(for: keyEvent, bindings: store.activeBindings) else {
+    guard type == .keyDown, isPanelActive,
+          let keyEvent = NSEvent(cgEvent: event), route(keyEvent, canConsume: true) else {
       return Unmanaged.passUnretained(event)
     }
-
-    if !keyEvent.isARepeat {
-      DispatchQueue.main.async { [weak self] in
-        MainActor.assumeIsolated {
-          self?.handleTrigger(action)
-        }
-      }
-    }
-    // Consume repeats of an exact binding as well. They must not leak through
-    // to the frontmost app just because Quick Access intentionally suppresses
-    // repeated action dispatch.
     return nil
   }
 
-  /// Handles an AppKit monitor event. Returns whether the local event should be
-  /// consumed; global monitor callbacks remain passive by platform contract.
-  private func handleObservedKeyDown(_ event: NSEvent) -> Bool {
-    guard isHoverActive,
-          let action = Self.matchingAction(for: event, bindings: store.activeBindings) else {
+  private func route(_ event: NSEvent, canConsume: Bool) -> Bool {
+    guard isPanelActive, store.isEnabled, !KeyboardShortcutManager.shared.isTemporarilySuspended else {
       return false
     }
-    if !event.isARepeat {
-      handleTrigger(action)
-    }
-    return true
-  }
-
-  private func handleTrigger(_ action: QuickAccessActionKind) {
-    // A key event can arrive after the pointer left the card while teardown is
-    // being scheduled, so the hover state remains the final authority.
-    guard isHoverActive else { return }
-    onTrigger?(action)
-  }
-
-  // MARK: - Store observation
-
-  private func observeStore() {
-    // `@Published` emits in `willSet`, so the store still reports the previous
-    // values inside the sink. Hop a runloop turn before reading `activeBindings`.
-    store.$shortcuts
-      .dropFirst()
-      .sink { [weak self] _ in self?.scheduleRefresh() }
-      .store(in: &storeObservers)
-
-    store.$disabledActions
-      .dropFirst()
-      .sink { [weak self] _ in self?.scheduleRefresh() }
-      .store(in: &storeObservers)
-
-    store.$isEnabled
-      .dropFirst()
-      .sink { [weak self] _ in self?.scheduleRefresh() }
-      .store(in: &storeObservers)
-  }
-
-  private func scheduleRefresh() {
-    guard isHoverActive else { return }
-    DispatchQueue.main.async { [weak self] in
-      MainActor.assumeIsolated {
-        self?.refreshRegistration()
-      }
-    }
+    return handleKey?(event, canConsume) ?? false
   }
 
   // MARK: - Exact matching

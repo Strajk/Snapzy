@@ -2,18 +2,19 @@
 //  PreferencesQuickAccessActionShortcutsSection.swift
 //  Snapzy
 //
-//  Shortcuts tab rows for hover-activated Quick Access card actions.
+//  Shortcuts tab rows for Quick Access card actions.
 //
 
 import SwiftUI
 
-/// Rows for hover-activated Quick Access card actions, placed inside the Quick Access card
+/// Rows for Quick Access card actions, placed inside the Quick Access card
 /// on the Shortcuts page. The card's Reset bumps `resetCount` to clear stale highlights.
 struct QuickAccessActionShortcutRows: View {
   let resetCount: Int
 
   @ObservedObject private var store = QuickAccessActionShortcutStore.shared
   @ObservedObject private var actionConfiguration = QuickAccessActionConfigurationStore.shared
+  @State private var focusIssue: ShortcutValidationIssue?
   @State private var validationIssues: [QuickAccessActionKind: ShortcutValidationIssue] = [:]
 
   private let validator = ShortcutValidationService.shared
@@ -29,22 +30,48 @@ struct QuickAccessActionShortcutRows: View {
       }
 
       if store.isEnabled {
+        SettingRow(
+          title: L10n.PreferencesShortcuts.activation,
+          description: L10n.PreferencesShortcuts.activationHelp
+        ) {
+          Picker(L10n.PreferencesShortcuts.activation, selection: $store.activation) {
+            ForEach(QuickAccessActivation.allCases, id: \.self) { mode in
+              Text(mode.title).tag(mode)
+            }
+          }
+          .labelsHidden()
+          .fixedSize()
+        }
+
+        ShortcutRecorderView(
+          label: L10n.PreferencesShortcuts.focusCard,
+          description: L10n.PreferencesShortcuts.focusHelp,
+          shortcut: $store.focusShortcut,
+          defaultShortcut: QuickAccessActionShortcutStore.defaultFocusShortcut,
+          validationIssue: focusIssue,
+          onShortcutChanged: changeFocusShortcut
+        )
+
         ForEach(QuickAccessActionKind.defaultOrder) { action in
-          ShortcutRecorderView(
-            label: action.settingsTitle,
-            footnote: footnote(for: action),
-            shortcut: shortcutBinding(for: action),
-            defaultShortcut: QuickAccessActionShortcutStore.defaultShortcuts[action],
-            isEnabled: enabledBinding(for: action),
-            validationIssue: validationIssues[action],
-            onSwap: swapAction(for: action),
-            onShortcutChanged: { handleChange($0, for: action) }
-          )
+          HStack(spacing: 10) {
+            ShortcutRecorderView(
+              label: action.settingsTitle,
+              footnote: footnote(for: action),
+              shortcut: shortcutBinding(for: action),
+              defaultShortcut: QuickAccessActionShortcutStore.defaultShortcuts[action],
+              isEnabled: enabledBinding(for: action),
+              validationIssue: validationIssues[action],
+              onSwap: swapAction(for: action),
+              onShortcutChanged: { handleChange($0, for: action) }
+            )
+            activationPicker(for: action)
+          }
         }
       }
     }
     .onChange(of: resetCount) { _ in
       validationIssues.removeAll()
+      focusIssue = nil
     }
   }
 
@@ -54,7 +81,37 @@ struct QuickAccessActionShortcutRows: View {
     guard actionConfiguration.isEnabled(action) else {
       return L10n.PreferencesQuickAccess.actionDisabledFootnote
     }
-    return L10n.PreferencesShortcuts.cardActionsHoverFootnote
+    return store.activation(for: action).title
+  }
+
+  private func changeFocusShortcut(_ config: ShortcutConfig?) -> Bool {
+    switch validator.validateQuickAccessActionShortcut(config, for: nil) {
+    case .accept(let issue):
+      focusIssue = issue
+      store.focusShortcut = config
+      return true
+    case .reject(let issue):
+      focusIssue = issue
+      return false
+    }
+  }
+
+  private func activationPicker(for action: QuickAccessActionKind) -> some View {
+    let selection = Binding<QuickAccessActivation?>(
+      get: { store.overrides[action] },
+      set: { store.setActivation($0, for: action) }
+    )
+    return Picker(action.settingsTitle + " · " + L10n.PreferencesShortcuts.activation, selection: selection) {
+      Text(L10n.PreferencesShortcuts.inherit + " · " + store.activation.resolved(for: action).title)
+        .tag(nil as QuickAccessActivation?)
+      ForEach(QuickAccessActivation.allCases.filter { $0 != .recommended }, id: \.self) { mode in
+        Text(mode.title).tag(Optional(mode))
+      }
+    }
+    .labelsHidden()
+    .controlSize(.small)
+    .frame(width: 178)
+    .disabled(!store.isEnabled(for: action))
   }
 
   private func shortcutBinding(for action: QuickAccessActionKind) -> Binding<ShortcutConfig?> {

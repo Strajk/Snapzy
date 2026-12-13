@@ -53,12 +53,15 @@ extension SnapzyConfigurationExporter {
 
   private static func writeQuickAccessCardActionShortcuts(_ writer: inout SimpleTOMLWriter) {
     let store = QuickAccessActionShortcutStore.shared
+    writeCardFocusShortcut(&writer, shortcut: store.focusShortcut)
     writer.section("shortcuts.quick_access.card_actions")
     writer.value("enabled", store.isEnabled)
+    writer.value("activation", store.activation.rawValue)
 
     for action in QuickAccessActionKind.defaultOrder {
       writer.section("shortcuts.quick_access.card_actions.\(action.configKey)")
       writer.value("enabled", store.isEnabled(for: action))
+      writer.value("activation", store.overrides[action]?.rawValue ?? "inherit")
       guard let shortcut = store.shortcut(for: action) else {
         writer.value("key", "")
         writer.stringArray("modifiers", [])
@@ -67,6 +70,12 @@ extension SnapzyConfigurationExporter {
       writer.value("key", SnapzyConfigurationShortcutCodec.exportKey(shortcut))
       writer.stringArray("modifiers", SnapzyConfigurationShortcutCodec.exportModifiers(shortcut))
     }
+  }
+
+  static func writeCardFocusShortcut(_ writer: inout SimpleTOMLWriter, shortcut: ShortcutConfig?) {
+    writer.section("shortcuts.quick_access.focus_card")
+    writer.value("key", shortcut.map { SnapzyConfigurationShortcutCodec.exportKey($0) } ?? "")
+    writer.stringArray("modifiers", shortcut.map { SnapzyConfigurationShortcutCodec.exportModifiers($0) } ?? [])
   }
 
   private static func writeQuickAccessShortcut(_ writer: inout SimpleTOMLWriter) {

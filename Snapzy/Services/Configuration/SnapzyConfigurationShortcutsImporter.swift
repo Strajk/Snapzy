@@ -130,7 +130,32 @@ extension SnapzyConfigurationImporter {
     _ reader: inout SnapzyConfigurationReader,
     mutations: inout [() -> Void]
   ) {
+    let store = QuickAccessActionShortcutStore.shared
+    let focus = ["shortcuts", "quick_access", "focus_card"]
+    let focusKey = reader.string(focus + ["key"])
+    let focusModifiers = reader.stringArray(focus + ["modifiers"]) ?? []
+    var focusShortcut = store.focusShortcut
+    if let focusKey {
+      if focusKey.isEmpty {
+        focusShortcut = nil
+      } else if let binding = SnapzyConfigurationShortcutCodec.shortcut(
+        key: focusKey, modifiers: focusModifiers, requireModifier: true
+      ), QuickAccessActionShortcutStore.hasRequiredModifier(binding),
+         !QuickAccessActionShortcutStore.containsFunctionModifier(binding) {
+        focusShortcut = binding
+      } else {
+        reader.error("shortcuts.quick_access.focus_card has an invalid shortcut")
+      }
+    }
+
     let root = ["shortcuts", "quick_access", "card_actions"]
+    if let raw = reader.string(root + ["activation"]) {
+      if let mode = QuickAccessActivation(rawValue: raw) {
+        mutations.append { store.activation = mode }
+      } else {
+        reader.error("shortcuts.quick_access.card_actions.activation must be recommended, hover, visible or focus")
+      }
+    }
 
     if let masterEnabled = reader.bool(root + ["enabled"]) {
       mutations.append {
@@ -138,8 +163,17 @@ extension SnapzyConfigurationImporter {
       }
     }
 
+    var bindings = store.shortcuts
     for action in QuickAccessActionKind.defaultOrder {
       let path = root + [action.configKey]
+      if let raw = reader.string(path + ["activation"]) {
+        let mode = QuickAccessActivation(rawValue: raw)
+        if raw == "inherit" || (mode != nil && mode != .recommended) {
+          mutations.append { store.setActivation(mode, for: action) }
+        } else {
+          reader.error("\(path.joined(separator: ".")).activation must be inherit, hover, visible or focus")
+        }
+      }
       let enabled = reader.bool(path + ["enabled"])
       let key = reader.string(path + ["key"])
       let modifiers = reader.stringArray(path + ["modifiers"])
@@ -154,28 +188,41 @@ extension SnapzyConfigurationImporter {
       guard let key else { continue }
 
       if key.isEmpty {
+        bindings[action] = nil
         mutations.append {
           QuickAccessActionShortcutStore.shared.setShortcut(nil, for: action)
         }
         continue
       }
 
-      // Card shortcuts consume the keystroke while a card is hovered, so a
+      // Card shortcuts can consume the keystroke while a card is visible, so a
       // modifier is mandatory and fn cannot be expressed as a Carbon hotkey.
       guard let shortcut = SnapzyConfigurationShortcutCodec.shortcut(
         key: key,
         modifiers: modifiers ?? [],
         requireModifier: true
-      ), QuickAccessActionShortcutStore.hasRequiredModifier(shortcut) else {
+      ), QuickAccessActionShortcutStore.hasRequiredModifier(shortcut),
+         !QuickAccessActionShortcutStore.containsFunctionModifier(shortcut) else {
         reader.error(
           "shortcuts.quick_access.card_actions.\(action.configKey) has an invalid shortcut"
         )
         continue
       }
 
-      mutations.append {
-        QuickAccessActionShortcutStore.shared.setShortcut(shortcut, for: action)
+      bindings[action] = shortcut
+      mutations.append { store.setShortcut(shortcut, for: action) }
+    }
+
+    if let focusShortcut, bindings.values.contains(focusShortcut) {
+      if focusKey != nil {
+        reader.error("shortcuts.quick_access.focus_card conflicts with a card action")
+      } else {
+        // Preserve the user's binding when migrating a pre-focus configuration.
+        mutations.append { store.focusShortcut = nil }
       }
+    } else if focusKey != nil {
+      let binding = focusShortcut
+      mutations.append { store.focusShortcut = binding }
     }
   }
 

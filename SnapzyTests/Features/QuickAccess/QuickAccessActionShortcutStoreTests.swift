@@ -7,6 +7,7 @@
 
 import Carbon.HIToolbox
 import AppKit
+import Combine
 import XCTest
 @testable import Snapzy
 
@@ -209,6 +210,188 @@ final class QuickAccessActionShortcutStoreTests: XCTestCase {
     XCTAssertFalse(QuickAccessActionShortcutStore.hasRequiredModifier(shiftOnly))
     XCTAssertFalse(QuickAccessActionShortcutStore.hasRequiredModifier(bare))
     XCTAssertTrue(QuickAccessActionShortcutStore.hasRequiredModifier(control))
+  }
+
+  func testRecommendedDefaultsAndPerActionOverrides() throws {
+    let store = makeStore()
+    let newest = UUID()
+    let older = UUID()
+    let stack = QuickAccessShortcutContext(ids: [newest, older], hovered: nil, focused: nil)
+    let hovered = QuickAccessShortcutContext(ids: stack.ids, hovered: older, focused: nil)
+    let focused = QuickAccessShortcutContext(ids: stack.ids, hovered: nil, focused: older)
+
+    func command(
+      _ context: QuickAccessShortcutContext, _ action: QuickAccessActionKind,
+      consume: Bool = true, automatic: Bool = true, available: Bool = true
+    ) throws -> QuickAccessShortcutContext.Command? {
+      let shortcut = try XCTUnwrap(store.shortcut(for: action))
+      let key = try XCTUnwrap(makeKeyEvent(for: shortcut))
+      return context.command(for: key, store: store, canConsume: consume, allowAutomatic: automatic) { _, _ in available }
+    }
+
+    for action in QuickAccessActionKind.allCases {
+      let automatic = [QuickAccessActionKind.copyPath, .edit, .uploadToCloud].contains(action)
+      XCTAssertEqual(try command(stack, action), automatic ? .action(newest, action) : nil)
+      XCTAssertEqual(try command(hovered, action), .action(older, action))
+      XCTAssertEqual(try command(focused, action), .action(older, action))
+      XCTAssertNil(try command(stack, action, consume: false))
+      XCTAssertNil(try command(stack, action, automatic: false))
+      XCTAssertNil(try command(hovered, action, available: false))
+    }
+
+    let missing = QuickAccessShortcutContext(ids: [newest], hovered: nil, focused: older)
+    XCTAssertNil(try command(missing, .copyPath))
+    store.activation = .visible
+    XCTAssertEqual(try command(stack, .copy), .action(newest, .copy))
+    store.setActivation(.focus, for: .copy)
+    XCTAssertNil(try command(hovered, .copy))
+    XCTAssertEqual(try command(focused, .copy), .action(older, .copy))
+    store.activation = .hover
+    XCTAssertNil(try command(stack, .copyPath))
+    store.setActivation(.visible, for: .copyPath)
+    XCTAssertEqual(try command(stack, .copyPath), .action(newest, .copyPath))
+    store.activation = .focus
+    XCTAssertNil(try command(hovered, .edit))
+    store.setActivation(nil, for: .copyPath)
+    XCTAssertNil(try command(stack, .copyPath))
+    store.setEnabled(false, for: .copy)
+    XCTAssertNil(try command(focused, .copy))
+    store.isEnabled = false
+    XCTAssertNil(try command(focused, .edit))
+  }
+
+  func testNavigationIsScopedToFocusAndWraps() throws {
+    let store = makeStore()
+    let a = UUID(), b = UUID(), c = UUID()
+    let stack = QuickAccessShortcutContext(ids: [a, b, c], hovered: nil, focused: nil)
+    let focused = QuickAccessShortcutContext(ids: stack.ids, hovered: nil, focused: a)
+    let empty = QuickAccessShortcutContext(ids: [], hovered: a, focused: a)
+    func command(
+      _ context: QuickAccessShortcutContext, _ code: Int, _ modifiers: NSEvent.ModifierFlags = []
+    ) throws -> QuickAccessShortcutContext.Command? {
+      let config = ShortcutConfig(keyCode: UInt32(code), modifiers: 0)
+      let event = try XCTUnwrap(makeKeyEvent(for: config, adding: modifiers))
+      return context.command(for: event, store: store, canConsume: true, allowAutomatic: true) { _, _ in true }
+    }
+    XCTAssertEqual(try command(stack, kVK_ANSI_K, [.option, .control]), .focus(a))
+    XCTAssertNil(try command(empty, kVK_ANSI_K, [.option, .control]))
+    XCTAssertNil(try command(stack, kVK_ANSI_K, [.shift, .control, .option]))
+    XCTAssertNil(try command(stack, kVK_LeftArrow))
+    XCTAssertNil(try command(stack, kVK_Escape))
+    XCTAssertNil(try command(focused, kVK_LeftArrow, [.command]))
+    XCTAssertEqual(try command(focused, kVK_LeftArrow, [.function, .numericPad]), .focus(c))
+    XCTAssertEqual(try command(focused, kVK_RightArrow), .focus(b))
+    XCTAssertEqual(try command(focused, kVK_Escape), .focus(nil))
+    XCTAssertEqual(try command(focused, kVK_ANSI_K, [.option, .control]), .focus(nil))
+    store.isEnabled = false
+    XCTAssertNil(try command(stack, kVK_ANSI_K, [.option, .control]))
+  }
+
+  func testActivationPersistsResetsAndRejectsDuplicateFocusShortcut() throws {
+    let name = UUID().uuidString
+    let store = makeStore(suiteName: name)
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    store.activation = .focus
+    store.setActivation(.visible, for: .copy)
+    store.focusShortcut = nil
+    let loaded = QuickAccessActionShortcutStore(defaults: defaults)
+    Self.retainedStores.append(loaded)
+    XCTAssertNil(loaded.focusShortcut)
+    XCTAssertEqual(loaded.activation(for: .copy), .visible)
+    XCTAssertEqual(loaded.activation(for: .edit), .focus)
+    loaded.resetToDefaults()
+    XCTAssertEqual(loaded.activation, .recommended)
+    XCTAssertEqual(loaded.validFocusShortcut, QuickAccessActionShortcutStore.defaultFocusShortcut)
+    XCTAssertEqual(loaded.activation(for: .copy), .hover)
+    let validator = ShortcutValidationService.shared
+    guard case .reject = validator.validateQuickAccessActionShortcut(loaded.focusShortcut, for: .copy),
+          case .reject = validator.validateQuickAccessActionShortcut(loaded.shortcut(for: .copy), for: nil)
+    else { return XCTFail("Focus and card actions must not share a chord") }
+  }
+
+  func testExistingCardShortcutTakesPrecedenceOverNewFocusDefault() throws {
+    let name = UUID().uuidString
+    let store = makeStore(suiteName: name)
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    let shortcut = QuickAccessActionShortcutStore.defaultFocusShortcut
+    store.setShortcut(shortcut, for: .copy)
+    let loaded = QuickAccessActionShortcutStore(defaults: defaults)
+    Self.retainedStores.append(loaded)
+    XCTAssertNil(loaded.focusShortcut)
+    XCTAssertEqual(loaded.action(matching: shortcut), .copy)
+  }
+
+  func testKeyboardFocusHoldsRealCardTimersAndEndsOnCaptureOrHide() async throws {
+    try skipIfRunningInCI("Presents a Quick Access panel")
+    let manager = QuickAccessManager.shared
+    let store = QuickAccessActionShortcutStore.shared
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+    defer {
+      manager.resumeAfterCapture()
+      manager.dismissAll()
+      try? FileManager.default.removeItem(at: folder)
+    }
+    let bitmap = try XCTUnwrap(NSBitmapImageRep(
+      bitmapDataPlanes: nil, pixelsWide: 12, pixelsHigh: 8, bitsPerSample: 8, samplesPerPixel: 4,
+      hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+    ))
+    let png = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+    var ids: [UUID] = []
+    for i in 1...2 {
+      let file = folder.appendingPathComponent("keyboard-\(i).png")
+      try png.write(to: file)
+      let item = await manager.addScreenshot(url: file)
+      ids.append(try XCTUnwrap(item).id)
+    }
+    let timers = try XCTUnwrap(Mirror(reflecting: manager).children.first { $0.label == "dismissTimers" }?
+      .value as? [UUID: QuickAccessCountdownTimer])
+    let focus = try XCTUnwrap(makeKeyEvent(for: try XCTUnwrap(store.validFocusShortcut)))
+    let right = try XCTUnwrap(makeKeyEvent(for: ShortcutConfig(keyCode: UInt32(kVK_RightArrow), modifiers: 0)))
+    let escape = try XCTUnwrap(makeKeyEvent(for: ShortcutConfig(keyCode: UInt32(kVK_Escape), modifiers: 0)))
+    manager.clearHoveredItem()
+    XCTAssertFalse(manager.handleCardKey(right, canConsume: true))
+    XCTAssertTrue(manager.handleCardKey(focus, canConsume: true))
+    XCTAssertEqual(manager.keyboardTargetID, ids[1])
+    XCTAssertTrue(try XCTUnwrap(timers[ids[0]]).isPaused)
+    XCTAssertTrue(try XCTUnwrap(timers[ids[1]]).isPaused)
+    XCTAssertTrue(manager.handleCardKey(right, canConsume: true))
+    XCTAssertEqual(manager.keyboardTargetID, ids[0])
+    manager.setHoveredItem(id: ids[1], hovering: true)
+    XCTAssertEqual(manager.keyboardTargetID, ids[1])
+    manager.clearHoveredItem()
+    XCTAssertTrue(manager.handleCardKey(escape, canConsume: true))
+    XCTAssertNil(manager.keyboardTargetID)
+    XCTAssertEqual(manager.items.count, 2)
+    XCTAssertTrue(timers.values.allSatisfy { !$0.isPaused })
+    XCTAssertTrue(manager.handleCardKey(focus, canConsume: true))
+    manager.suspendForCapture()
+    XCTAssertNil(manager.keyboardTargetID)
+    XCTAssertFalse(manager.handleCardKey(focus, canConsume: true))
+    manager.resumeAfterCapture()
+    manager.setWindowOpen(id: ids[1], isOpen: true)
+    XCTAssertTrue(manager.handleCardKey(focus, canConsume: true))
+    XCTAssertEqual(manager.keyboardTargetID, ids[0])
+    manager.setWindowOpen(id: ids[1], isOpen: false)
+    let dismiss = try XCTUnwrap(makeKeyEvent(for: try XCTUnwrap(store.shortcut(for: .dismiss))))
+    let fired = expectation(description: "Dismiss targets the focused older card")
+    let observation = manager.cardShortcutTrigger.sink { trigger in
+      XCTAssertEqual(trigger.itemID, ids[0])
+      XCTAssertEqual(trigger.action, .dismiss)
+      fired.fulfill()
+    }
+    defer { observation.cancel() }
+    XCTAssertTrue(manager.handleCardKey(dismiss, canConsume: true))
+    await fulfillment(of: [fired], timeout: 1)
+    XCTAssertNil(manager.keyboardTargetID)
+    manager.setWindowOpen(id: ids[1], isOpen: true)
+    manager.collapseItem(id: ids[0])
+    XCTAssertNil(manager.keyboardTargetID)
+    XCTAssertFalse(manager.handleCardKey(focus, canConsume: true))
+    manager.dismissAll()
+    XCTAssertFalse(manager.handleCardKey(focus, canConsume: true))
   }
 
   private func makeKeyEvent(

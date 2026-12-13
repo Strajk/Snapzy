@@ -260,11 +260,16 @@ enum SnapzyConfigurationDefaultDocument {
     writer.value("key", SnapzyConfigurationShortcutCodec.exportKey(defaultEditorShortcut))
     writer.stringArray("modifiers", SnapzyConfigurationShortcutCodec.exportModifiers(defaultEditorShortcut))
 
+    SnapzyConfigurationExporter.writeCardFocusShortcut(
+      &writer, shortcut: QuickAccessActionShortcutStore.defaultFocusShortcut
+    )
     writer.section("shortcuts.quick_access.card_actions")
     writer.value("enabled", true)
+    writer.value("activation", QuickAccessActivation.recommended.rawValue)
     for action in QuickAccessActionKind.defaultOrder {
       writer.section("shortcuts.quick_access.card_actions.\(action.configKey)")
       writer.value("enabled", true)
+      writer.value("activation", "inherit")
       guard let shortcut = QuickAccessActionShortcutStore.defaultShortcuts[action] else {
         writer.value("key", "")
         writer.stringArray("modifiers", [])

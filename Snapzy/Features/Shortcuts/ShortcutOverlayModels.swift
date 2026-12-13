@@ -238,13 +238,22 @@ enum ShortcutOverlayContentBuilder {
       )
     ]
 
+    items.append(ShortcutOverlayItem(
+      id: "quick-access-focus",
+      icon: "keyboard",
+      title: L10n.PreferencesShortcuts.focusCard,
+      subtitle: L10n.PreferencesShortcuts.focusHelp,
+      isEnabled: cardShortcuts.validFocusShortcut != nil,
+      display: cardShortcuts.focusShortcut.map { .keycaps($0.displayParts) } ?? .text(L10n.Common.none)
+    ))
+
     items.append(contentsOf: QuickAccessActionKind.defaultOrder.map { action in
       let config = cardShortcuts.shortcut(for: action)
       return ShortcutOverlayItem(
         id: "quick-access-card-\(action.rawValue)",
         icon: action.systemImage,
         title: action.settingsTitle,
-        subtitle: L10n.PreferencesShortcuts.cardActionsHoverFootnote,
+        subtitle: cardShortcuts.activation(for: action).title,
         isEnabled: cardShortcuts.isEnabled
           && cardShortcuts.isEnabled(for: action)
           && cardActions.isEnabled(action),

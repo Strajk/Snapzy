@@ -1709,77 +1709,6 @@
         }
       }
     },
-    "preferences-shortcuts.card-actions-hover-footnote": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nur aktiv, solange der Zeiger über einer Karte ist"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Active only while hovering a card"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Activo solo al pasar el cursor sobre una tarjeta"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Actif uniquement au survol d'une carte"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "פעיל רק כשהעכבר מעל כרטיס"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "カードにカーソルを重ねている間のみ有効"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "카드 위에 포인터를 올린 동안에만 작동"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Работает только при наведении на карточку"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chỉ hoạt động khi di chuột lên thẻ"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "仅在悬停卡片时生效"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "僅在停留於卡片上時生效"
-          }
-        }
-      }
-    },
     "preferences-shortcuts.card-actions-section": {
       "extractionState": "manual",
       "localizations": {
@@ -1851,73 +1780,641 @@
         }
       }
     },
-    "preferences-shortcuts.card-actions-section-description": {
+    "preferences-shortcuts.card-activation": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bewege den Zeiger auf eine Schnellzugriff-Karte und drücke einen Kurzbefehl, um die Aktion auszuführen. Diese Tasten wirken nur, solange der Zeiger über einer Karte ist."
+            "value": "Kurzbefehl-Aktivierung"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hover a Quick Access card, then press a shortcut to run that action. These keys only work while the pointer is over a card."
+            "value": "Shortcut activation"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pasa el cursor sobre una tarjeta de Acceso rápido y pulsa un atajo para ejecutar esa acción. Estas teclas solo funcionan mientras el puntero está sobre una tarjeta."
+            "value": "Activación de atajos"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Survolez une carte d'accès rapide, puis appuyez sur un raccourci pour exécuter l'action. Ces touches ne fonctionnent que lorsque le pointeur est sur une carte."
+            "value": "Activation des raccourcis"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "רחף מעל כרטיס גישה מהירה ולחץ על קיצור כדי להפעיל את הפעולה. מקשים אלה פועלים רק כשהסמן מעל כרטיס."
+            "value": "הפעלת קיצורי מקשים"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "クイックアクセスカードにカーソルを重ねてショートカットを押すと、その操作を実行します。これらのキーはポインタがカード上にある間のみ有効です。"
+            "value": "ショートカットの有効化"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "빠른 접근 카드 위에 포인터를 올린 뒤 단축키를 누르면 해당 동작이 실행됩니다. 이 키는 포인터가 카드 위에 있을 때만 작동합니다."
+            "value": "단축키 활성화"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Наведите указатель на карточку быстрого доступа и нажмите сочетание, чтобы выполнить действие. Эти клавиши работают только при наведении на карточку."
+            "value": "Активация сочетаний клавиш"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Di chuột lên thẻ Quick Access rồi nhấn phím tắt để chạy hành động đó. Các phím này chỉ hoạt động khi con trỏ đang ở trên thẻ."
+            "value": "Kích hoạt phím tắt"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将指针悬停在快速访问卡片上，然后按下快捷键即可执行该操作。这些按键仅在指针位于卡片上时生效。"
+            "value": "快捷键激活方式"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "將指標停留在快速存取卡片上，然後按下快速鍵即可執行該動作。這些按鍵僅在指標位於卡片上時生效。"
+            "value": "快速鍵啟用方式"
+          }
+        }
+      }
+    },
+    "preferences-shortcuts.card-activation-help": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empfohlen aktiviert Pfad kopieren, Bearbeiten und Hochladen bei sichtbarer Vorschau. Andere Aktionen erfordern Zeiger oder Fokus. Unten pro Aktion anpassbar."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recommended enables Copy Path, Edit and Upload while a thumbnail is visible. Other actions need hover or focus. Choose a different rule for any action below."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El modo recomendado permite copiar la ruta, editar y subir con la miniatura visible. Las demás acciones requieren cursor o foco. Puedes cambiar cada regla abajo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le mode recommandé active la copie du chemin, la modification et l’envoi dès que la vignette est visible. Les autres actions nécessitent le survol ou le focus. Chaque règle est modifiable ci-dessous."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "במצב מומלץ אפשר להעתיק נתיב, לערוך ולהעלות כשהתמונה הממוזערת גלויה. פעולות אחרות דורשות ריחוף או מיקוד. אפשר לשנות כל כלל למטה."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推奨ではサムネイルの表示中にパスのコピー、編集、アップロードができます。他の操作にはホバーまたはフォーカスが必要です。以下で個別に変更できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "권장 모드에서는 썸네일이 보이면 경로 복사, 편집, 업로드를 사용할 수 있습니다. 다른 동작은 마우스 오버나 포커스가 필요합니다. 아래에서 개별 설정할 수 있습니다."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В рекомендуемом режиме путь можно скопировать, кадр изменить или загрузить при видимой миниатюре. Для остальных действий нужен курсор или фокус. Правила можно изменить ниже."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chế độ đề xuất cho phép sao chép đường dẫn, sửa và tải lên khi có ảnh thu nhỏ. Các thao tác khác cần di chuột hoặc chọn. Bạn có thể đổi từng quy tắc bên dưới."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推荐模式下，显示缩略图时即可复制路径、编辑和上传。其他操作需要悬停或聚焦。可在下方单独更改规则。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "建議模式下，顯示縮圖時即可複製路徑、編輯和上傳。其他操作需要暫留或聚焦。可在下方個別變更規則。"
+          }
+        }
+      }
+    },
+    "preferences-shortcuts.card-focus": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tastaturfokus"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keyboard focus"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foco de teclado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focus clavier"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "מיקוד מקלדת"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キーボードフォーカス"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "키보드 포커스"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фокус клавиатуры"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Khi có tiêu điểm"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "键盘聚焦"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "鍵盤聚焦"
+          }
+        }
+      }
+    },
+    "preferences-shortcuts.card-focus-card": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letzte Vorschau fokussieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focus latest thumbnail"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enfocar última miniatura"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cibler la dernière vignette"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "מיקוד התמונה הממוזערת האחרונה"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最新のサムネイルにフォーカス"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "최근 썸네일에 포커스"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фокус на последней миниатюре"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chọn ảnh thu nhỏ mới nhất"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "聚焦最新缩略图"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "聚焦最新縮圖"
+          }
+        }
+      }
+    },
+    "preferences-shortcuts.card-focus-help": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pfeiltasten wechseln die Karte. Esc beendet den Fokus. Während des Fokus pausiert der Countdown."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the arrow keys to switch cards. Escape releases focus. The countdown pauses while focused."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa las flechas para cambiar de tarjeta y Esc para quitar el foco. La cuenta atrás se pausa al enfocar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les flèches changent de carte et Échap libère le focus. Le compte à rebours est suspendu pendant le focus."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "החצים מחליפים כרטיס ו־Esc משחרר את המיקוד. הספירה לאחור מושהית בזמן המיקוד."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "矢印キーでカードを切り替え、Esc でフォーカスを解除します。フォーカス中はカウントダウンが停止します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화살표 키로 카드를 바꾸고 Esc로 포커스를 해제합니다. 포커스 중에는 타이머가 일시 정지됩니다."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Стрелки переключают карточки, Esc снимает фокус. Пока карточка в фокусе, отсчёт приостановлен."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dùng phím mũi tên để đổi thẻ, Esc để bỏ chọn. Đếm ngược tạm dừng khi chọn."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按方向键切换卡片，按 Esc 取消聚焦。聚焦时暂停倒计时。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按方向鍵切換卡片，按 Esc 取消聚焦。聚焦時暫停倒數。"
+          }
+        }
+      }
+    },
+    "preferences-shortcuts.card-hover": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeiger oder Fokus"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hover or focus"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cursor o foco"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Survol ou focus"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ריחוף או מיקוד"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ホバーまたはフォーカス"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마우스 오버 또는 포커스"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Курсор или фокус"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Di chuột hoặc chọn"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "悬停或聚焦"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暫留或聚焦"
+          }
+        }
+      }
+    },
+    "preferences-shortcuts.card-inherit": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standard"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por defecto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Par défaut"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ברירת מחדל"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デフォルト"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본값"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По умолчанию"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mặc định"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "預設"
+          }
+        }
+      }
+    },
+    "preferences-shortcuts.card-recommended": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empfohlen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recommended"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recomendado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recommandé"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "מומלץ"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推奨"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "권장"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рекомендуется"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đề xuất"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推荐"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "建議"
+          }
+        }
+      }
+    },
+    "preferences-shortcuts.card-visible": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bei Sichtbarkeit"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "While visible"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mientras sea visible"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si visible"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "כשהכרטיס גלוי"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表示中"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "표시 중"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "При показе"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Khi hiển thị"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示时"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顯示時"
           }
         }
       }
@@ -4064,67 +4561,67 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bearbeite die letzte Aufnahme und nutze Aktionen auf der Karte unter dem Zeiger."
+            "value": "Auswählen, wann Kurzbefehle für Vorschauen gelten."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Edit the latest capture and act on the card you hover."
+            "value": "Choose when thumbnail shortcuts work."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Edita la última captura y actúa sobre la tarjeta bajo el puntero."
+            "value": "Elige cuándo funcionan los atajos de las miniaturas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Modifiez la dernière capture et agissez sur la carte survolée."
+            "value": "Choisissez quand activer les raccourcis des vignettes."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "עריכת הצילום האחרון ופעולה על הכרטיס שמתחת לעכבר."
+            "value": "בחירת מועד הפעלת הקיצורים לתמונות ממוזערות."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "最新のキャプチャを編集し、ホバー中のカードを操作します。"
+            "value": "サムネイルのショートカットが有効になる条件を設定します。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "최근 캡처를 편집하고 포인터를 올린 카드에서 작업합니다."
+            "value": "썸네일 단축키가 작동할 때를 선택합니다."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Редактируйте последний снимок и действуйте с карточкой под курсором."
+            "value": "Выберите, когда действуют сочетания клавиш для миниатюр."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chỉnh sửa ảnh chụp mới nhất và thao tác trên thẻ đang trỏ chuột."
+            "value": "Chọn lúc phím tắt ảnh thu nhỏ có hiệu lực."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "编辑最近的截图，并对悬停的卡片执行操作。"
+            "value": "选择缩略图快捷键生效的时机。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "編輯最近的截圖，並對懸停的卡片執行操作。"
+            "value": "選擇縮圖快速鍵生效的時機。"
           }
         }
       }
@@ -8569,67 +9066,67 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Überschreibt %@, solange du über einer Karte bist."
+            "value": "Überschreibt %@, solange der Kartenkurzbefehl aktiv ist."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Overrides %@ while you hover a card."
+            "value": "Overrides %@ while this card shortcut is active."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Anula %@ mientras pasas el cursor sobre una tarjeta."
+            "value": "Reemplaza %@ mientras este atajo esté activo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remplace %@ pendant le survol d'une carte."
+            "value": "Remplace %@ lorsque ce raccourci est actif."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "גובר על %@ בזמן ריחוף מעל כרטיס."
+            "value": "מחליף את %@ כאשר קיצור הכרטיס פעיל."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "カードにカーソルを重ねている間、%@ を上書きします。"
+            "value": "このショートカットが有効な間は %@ より優先されます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "카드 위에 포인터를 올린 동안 %@을(를) 덮어씁니다."
+            "value": "카드 단축키가 활성화되면 %@ 대신 사용됩니다."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Переопределяет %@ при наведении на карточку."
+            "value": "Заменяет %@, пока действует сочетание для карточки."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ghi đè %@ khi bạn di chuột lên thẻ."
+            "value": "Ghi đè %@ khi phím tắt thẻ này hoạt động."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "悬停卡片时会覆盖“%@”。"
+            "value": "此卡片快捷键生效时会覆盖 %@。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "停留在卡片上時會覆蓋「%@」。"
+            "value": "此卡片快速鍵生效時會覆蓋 %@。"
           }
         }
       }

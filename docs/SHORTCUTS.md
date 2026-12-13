@@ -91,16 +91,18 @@ In Smart Element capture, hover over an element and scroll up to select a larger
 
 While recording annotations are enabled, hold the configured annotation shortcut modifier (Shift by default) and press a tool key to switch tools. `RecordingAnnotationOverlayWindow` routes key-down events through `RecordingAnnotationState` using `charactersIgnoringModifiers`, with a local monitor for events addressed to Snapzy and a global monitor for events addressed to the recorded app. Matching local events are consumed; global monitors are passive and cannot suppress the recorded app's keystroke, and external-app delivery requires Accessibility permission. The visible tool set is selection, rectangle, oval, arrow, line, pencil, and highlighter.
 
-## Quick Access card action shortcuts (hover-scoped)
+## Quick Access card action shortcuts
 
-`QuickAccessActionShortcutStore` (`Snapzy/Features/QuickAccess/Models/QuickAccessActionShortcutStore.swift`) +
-`QuickAccessHoverShortcutRegistry` (`Snapzy/Features/QuickAccess/Services/QuickAccessHoverShortcutRegistry.swift`).
+After a capture, press **⌘⌥C** to copy the file path, **⌘E** to edit or **⌘U** to upload. With **Recommended** settings these shortcuts take precedence over the same keys in other apps while a thumbnail is visible and the action is available. The newest visible card is the default target. Hovering selects a specific card.
 
-Hover a Quick Access card, press the key, the card runs that action. Every `QuickAccessActionKind` is bound:
+Press **⌃⌥K** to focus the thumbnail without switching apps. A ring marks the selected card and the stack's countdowns pause. Use the arrow keys to cycle through visible cards. Press **⌘C** to copy the image or use another enabled card action. An action ends keyboard focus. **Escape** or **⌃⌥K** releases focus without dismissing the card. Moving the pointer onto a different card selects it.
+
+In **Settings → Shortcuts → Quick Access**, set **Shortcut activation** to **Recommended**, **Hover or focus**, **While visible** or **Keyboard focus**. Each action can inherit the default or override it. Use **Keyboard focus** to require explicit selection even under the pointer. The **Focus latest thumbnail** shortcut is configurable.
 
 | Action | Default | Key |
 | --- | --- | --- |
 | `copy` | ⌘C | `quickAccess.action.shortcut.copy` |
+| `copyPath` | ⌘⌥C | `quickAccess.action.shortcut.copyPath` |
 | `saveOrOpen` | ⌘S | `quickAccess.action.shortcut.saveOrOpen` |
 | `edit` | ⌘E | `quickAccess.action.shortcut.edit` |
 | `uploadToCloud` | ⌘U | `quickAccess.action.shortcut.uploadToCloud` |
@@ -110,13 +112,13 @@ Hover a Quick Access card, press the key, the card runs that action. Every `Quic
 | `optimize` | ⌘O | `quickAccess.action.shortcut.optimize` |
 | `collapseToEdge` | ⌥H | `quickAccess.action.shortcut.collapseToEdge` |
 
-- Master toggle `quickAccess.action.shortcuts.enabled` (default on); per-action disable set `quickAccess.action.shortcuts.disabled`. Cleared bindings persist the `"null"` sentinel so they do not fall back to the default on reload.
-- **Delivery**: a session-level `CGEventTap` is installed when the first card is hovered and removed 250ms after hover ends. The tap converts each key-down to `NSEvent` and compares the complete key code + modifier set via `ShortcutConfig.matches(event:)`; only an exact registered binding is consumed. Every unregistered combination — including `⌘⇧P` when the card binding is `⌘P` — is returned unchanged to the focused app. This replaces the previous Carbon-by-action-ID path with an explicit exact-match/pass-through boundary. If Accessibility is unavailable, the code falls back to passive global/local `NSEvent` monitors: they never consume events, and external-app delivery/action triggering is best-effort because macOS may withhold those events. The panel is a `.nonactivatingPanel` with `canBecomeKey == false`, so keyboard events never route to it.
-- **Because these shadow the frontmost app while registered, teardown is mandatory** on every path: hover exit, card `onDisappear`, panel hide (`hidePanel`), `suspendForCapture()`, and item removal (`items` didSet → `invalidateHoverIfItemGone`, covering cards pulled out from under the pointer by the countdown or an opening editor). `QuickAccessManager.setHoveredItem` is the single writer of `hoveredItemID`.
-- **Dispatch**: the registry never executes actions. It publishes `(itemID, action)` through `QuickAccessManager.cardShortcutTrigger`; `QuickAccessCardView` receives it and calls its existing `performAction`, so keyboard, click, context menu, and swipe share one path and one set of availability rules (cloud configured, upload in flight, video vs screenshot).
-- **Validation** (`ShortcutValidationService.validateQuickAccessActionShortcut`): requires one of ⌘/⌥/⌃ (reject); rejects Fn (the Quick Access router only accepts regular modifier+key bindings); rejects duplicates inside this namespace; **warns** on collision with an enabled global shortcut, which an exact card binding may consume during hover. Collisions with Annotate keys are allowed — the two are never simultaneously active.
-- Card tooltips append the binding (`actionHelpText`), and the ⇧⌘K cheat sheet lists all seven rows.
-- Separate from `quickAccess.openEditorShortcut` ("Edit latest capture", ⌘↩, off by default), which is panel-scoped and targets the newest card regardless of hover.
+### Routing and configuration
+
+- `shortcuts.quick_access.card_actions.activation` accepts `recommended`, `hover`, `visible` or `focus`. Each action's `activation` accepts `inherit`, `hover`, `visible` or `focus`. The focus binding lives under `shortcuts.quick_access.focus_card`. An empty key clears a binding. The separate “Edit latest capture” shortcut remains optional.
+- `QuickAccessHoverShortcutRegistry` arms a session event tap while cards are visible. It stops routing immediately when they hide or capture starts, removing the tap after a 250 ms grace period. Cross-app keyboard focus and automatic shortcuts require Accessibility access. Passive global monitors can only observe hovered shortcuts, subject to macOS permissions.
+- `QuickAccessShortcutContext` checks the full key and modifier combination, the selected card and the action's availability. Unmatched keys pass through. The shortcut recorder suspends routing. When a Snapzy window has keyboard input, automatic targeting is suppressed so editor and history shortcuts still work.
+- `QuickAccessManager` passes the selected ID and action to `QuickAccessCardView` through `cardShortcutTrigger`. Hidden, collapsed or busy cards cannot receive actions. Switching apps releases keyboard focus.
+- Bindings require at least one of ⌘, ⌥ or ⌃ and disallow Fn. The shortcut recorder rejects duplicate active bindings and warns about conflicts with global shortcuts.
 
 ## Annotate editor shortcuts
 

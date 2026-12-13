@@ -525,6 +525,10 @@ extension PreferencesSearchEntry {
                     L10n.PreferencesHistory.toggleModeShortcutDescription, ["floating panel"]),
 
       // Quick Access
+      shortcutEntry(quickAccess, L10n.PreferencesShortcuts.focusCard,
+                    L10n.PreferencesShortcuts.focusHelp, ["keyboard", "thumbnail", "focus"]),
+      shortcutEntry(quickAccess, L10n.PreferencesShortcuts.activation,
+                    L10n.PreferencesShortcuts.activationHelp, ["hover", "visible", "card shortcuts"]),
       shortcutEntry(quickAccess, L10n.PreferencesShortcuts.editLatestCapture,
                     L10n.PreferencesShortcuts.editLatestCaptureDescription, ["annotate", "last screenshot"]),
       .init(.shortcuts, section: quickAccess, title: L10n.PreferencesShortcuts.cardActionsEnableTitle,
@@ -533,7 +537,7 @@ extension PreferencesSearchEntry {
     ]
 
     entries += QuickAccessActionKind.defaultOrder.map {
-      shortcutEntry(quickAccess, $0.settingsTitle, L10n.PreferencesShortcuts.cardActionsHoverFootnote, ["card action"])
+      shortcutEntry(quickAccess, $0.settingsTitle, L10n.PreferencesShortcuts.activation, ["card action"])
     }
 
     entries += [
