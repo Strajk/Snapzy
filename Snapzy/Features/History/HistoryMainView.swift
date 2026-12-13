@@ -61,7 +61,7 @@ struct HistoryMainView: View {
     .preferredColorScheme(themeManager.systemAppearance)
     .onReceive(NotificationCenter.default.publisher(for: .historyCopySelection)) { notification in
       guard notification.object is HistoryWindow else { return }
-      copySelectedRecords()
+      copySelectedRecords(paths: notification.userInfo?["paths"] as? Bool == true)
     }
     .onReceive(NotificationCenter.default.publisher(for: .historyDeleteSelection)) { notification in
       guard notification.object is HistoryWindow else { return }
@@ -89,8 +89,8 @@ struct HistoryMainView: View {
     filteredRecords.filter { selectedIds.contains($0.id) }
   }
 
-  private func copySelectedRecords() {
-    HistoryWindowController.shared.copyToClipboard(selectedRecords)
+  private func copySelectedRecords(paths: Bool = false) {
+    HistoryWindowController.shared.copyToClipboard(selectedRecords, paths: paths)
   }
 
   private func selectAllFilteredRecords() {

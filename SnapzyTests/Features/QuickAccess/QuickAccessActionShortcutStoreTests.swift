@@ -6,11 +6,28 @@
 //
 
 import Carbon.HIToolbox
+import AppKit
 import XCTest
 @testable import Snapzy
 
 @MainActor
 final class QuickAccessActionShortcutStoreTests: XCTestCase {
+  func testCopyPathUsesPlainTextAndKeepsCopyDistinct() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let urls = ["test #1.png", "二.png"].map { dir.appendingPathComponent($0) }
+    for url in urls { try Data().write(to: url) }
+    let board = NSPasteboard.withUniqueName()
+    defer { board.releaseGlobally() }
+    XCTAssertTrue(ClipboardHelper.copyPaths(urls, to: board))
+    XCTAssertEqual(board.string(forType: .string), "\(dir.path)/test #1.png\n\(dir.path)/二.png")
+    XCTAssertNil(board.data(forType: .fileURL))
+    let defaults = QuickAccessActionShortcutStore.defaultShortcuts
+    XCTAssertNotEqual(defaults[.copyPath], defaults[.copy])
+    XCTAssertEqual(QuickAccessActionKind.copyPath.configKey, "copy_path")
+  }
+
   // Keep MainActor ObservableObjects alive for the test process; XCTest scope
   // cleanup can crash while deinitializing app-level observable stores.
   private static var retainedStores: [QuickAccessActionShortcutStore] = []

@@ -42,6 +42,11 @@ struct HistoryContextMenu: View {
     }
     .disabled(!record.fileExists)
 
+    Button(L10n.Common.copyPath) {
+      HistoryWindowController.shared.copyToClipboard([record], paths: true)
+    }
+    .disabled(!record.fileExists)
+
     Button(L10n.Common.copy) {
       HistoryWindowController.shared.copyToClipboard([record])
     }

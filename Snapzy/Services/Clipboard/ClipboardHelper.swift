@@ -34,10 +34,25 @@ enum ClipboardHelper {
   @discardableResult
   static func copyText(_ text: String) -> Int {
     let pasteboard = NSPasteboard.general
-    pasteboard.clearContents()
-    pasteboard.setString(text, forType: .string)
-    SnapzyPasteboardWrites.record(pasteboard)
+    _ = writeText(text, to: pasteboard)
     return pasteboard.changeCount
+  }
+
+  private static func writeText(_ text: String, to pasteboard: NSPasteboard) -> Bool {
+    pasteboard.clearContents()
+    let copied = pasteboard.setString(text, forType: .string)
+    SnapzyPasteboardWrites.record(pasteboard)
+    return copied
+  }
+
+  @discardableResult
+  static func copyPaths(_ urls: [URL], to pasteboard: NSPasteboard? = nil) -> Bool {
+    guard !urls.isEmpty, urls.allSatisfy({ $0.isFileURL && FileManager.default.fileExists(atPath: $0.path) }),
+          writeText(urls.map(\.path).joined(separator: "\n"), to: pasteboard ?? .general) else {
+      NSSound.beep()
+      return false
+    }
+    return true
   }
 
   // MARK: - Reading

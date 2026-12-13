@@ -45,6 +45,8 @@ Not steps, still in `QuickAccessManager` / the optimize store: save-or-open, rev
 
 Keyboard: hovering a card arms its action shortcuts (⌘C copy, ⌘S save/open, ⌘E edit, ⌘U upload, ⌘P pin, ⌘O optimize, ⌘⌫ delete, ⌘W dismiss, ⌥H collapse to edge). Bindings are routed only while `QuickAccessManager.hoveredItemID` is set, matched against the full key code + modifier set, and exact matches route back into `performAction` so keyboard and click share one path. Unregistered combinations always pass through to the focused app. Full mechanics, teardown paths, and validation rules: [SHORTCUTS.md](SHORTCUTS.md).
 
+**Copy Path** (⌘⌥C while hovering a card) copies a local path as plain text, including for a cloud-linked card. A temporary card is saved to the export folder first. History also supports ⌘⌥C, with one existing path per line for multiple items.
+
 Customization: `QuickAccessActionConfigurationStore` — context-menu order (`quickAccess.actions.order.v1`), enabled set (`...enabled.v1`), slot assignments (`...slots.v1`). Settings → Quick Access preview card supports drag-to-slot + swipe zones + reset. Note: commit `dd4ccd5` removed only the after-capture auto-upload preference option; the manual `uploadToCloud` card action stays, additionally gated by `isEnabled(.uploadToCloud)`.
 
 ## Run Automation

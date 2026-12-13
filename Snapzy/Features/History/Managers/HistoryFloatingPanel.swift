@@ -135,12 +135,14 @@ final class HistoryFloatingPanel: NSPanel {
 
     let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
 
-    if event.keyCode == 8 && flags == .command {
+    if event.keyCode == 8 && (flags == .command || flags == [.command, .option]) {
       if isTextInputActive {
         return super.performKeyEquivalent(with: event)
       }
 
-      NotificationCenter.default.post(name: .historyCopySelection, object: self)
+      NotificationCenter.default.post(
+        name: .historyCopySelection, object: self, userInfo: ["paths": flags.contains(.option)]
+      )
       return true
     }
 

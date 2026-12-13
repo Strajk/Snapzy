@@ -389,6 +389,8 @@ struct QuickAccessCardView: View {
 
   private func actionTitle(for action: QuickAccessActionKind) -> String {
     switch action {
+    case .copyPath:
+      return L10n.Common.copyPath
     case .copy:
       return L10n.Common.copy
     case .saveOrOpen:
@@ -443,7 +445,7 @@ struct QuickAccessCardView: View {
     on _: QuickAccessActionSurface
   ) -> Bool {
     switch action {
-    case .copy, .dismiss, .edit:
+    case .copy, .copyPath, .dismiss, .edit:
       return true
     case .pinToScreen:
       return true
@@ -470,6 +472,8 @@ struct QuickAccessCardView: View {
       // An open editor would write its own pixels back over the optimized file.
       let isEditorOpen = item.isWindowOpen && !item.isPinned
       return QuickAccessOptimizeStore.shared.canOptimize(item) && !isEditorOpen
+    case .copyPath:
+      return !isTempFile || !item.isWindowOpen
     case .copy, .saveOrOpen, .dismiss, .delete, .edit, .collapseToEdge:
       return true
     }
@@ -479,6 +483,13 @@ struct QuickAccessCardView: View {
     guard isActionEnabled(action) else { return }
 
     switch action {
+    case .copyPath:
+      if isTempFile {
+        manager.saveItem(id: item.id, copyPath: true)
+      } else if ClipboardHelper.copyPaths([item.url]) {
+        manager.dismissCard(id: item.id)
+        QuickAccessSound.copy.play(reduceMotion: reduceMotion)
+      }
     case .copy:
       copyItem()
     case .saveOrOpen:
