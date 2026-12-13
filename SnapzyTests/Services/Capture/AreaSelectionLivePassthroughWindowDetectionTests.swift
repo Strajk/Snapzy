@@ -16,20 +16,23 @@ import AppKit
 import XCTest
 
 final class AreaSelectionLivePassthroughWindowDetectionTests: XCTestCase {
-  private var originalAutoDetectSetting: Any?
+  private var originalArguments: [String: Any] = [:]
 
   override func setUp() {
     super.setUp()
-    originalAutoDetectSetting = UserDefaults.standard.object(forKey: PreferencesKeys.screenshotAutoDetectWindowUnderCursor)
+    // Other parallel test workers disable window detection while starting a drag.
+    // Keep these simulated window clicks independent of their shared preferences.
+    let defaults = UserDefaults.standard
+    originalArguments = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+    var arguments = originalArguments
+    arguments[PreferencesKeys.screenshotAutoDetectWindowUnderCursor] = true
+    arguments[PreferencesKeys.screenshotAutoDetectElementUnderCursor] = false
+    defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
   }
 
   override func tearDown() {
-    if let originalAutoDetectSetting {
-      UserDefaults.standard.set(originalAutoDetectSetting, forKey: PreferencesKeys.screenshotAutoDetectWindowUnderCursor)
-    } else {
-      UserDefaults.standard.removeObject(forKey: PreferencesKeys.screenshotAutoDetectWindowUnderCursor)
-    }
     AreaSelectionController.shared.cancelSelection()
+    UserDefaults.standard.setVolatileDomain(originalArguments, forName: UserDefaults.argumentDomain)
     super.tearDown()
   }
 
@@ -37,7 +40,6 @@ final class AreaSelectionLivePassthroughWindowDetectionTests: XCTestCase {
     try skipIfRunningInCI(
       "Presents real overlay windows via the shared AreaSelectionController, which is flaky on headless CI runners"
     )
-    UserDefaults.standard.set(true, forKey: PreferencesKeys.screenshotAutoDetectWindowUnderCursor)
 
     let controller = AreaSelectionController.shared
     controller.startSelection(mode: .screenshot, backdrops: [:]) { _ in }
@@ -86,7 +88,6 @@ final class AreaSelectionLivePassthroughWindowDetectionTests: XCTestCase {
     try skipIfRunningInCI(
       "Presents real overlay windows via the shared AreaSelectionController, which is flaky on headless CI runners"
     )
-    UserDefaults.standard.set(true, forKey: PreferencesKeys.screenshotAutoDetectWindowUnderCursor)
 
     let controller = AreaSelectionController.shared
     var results: [AreaSelectionResult?] = []
