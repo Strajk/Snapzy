@@ -20,12 +20,18 @@ final class AreaSelectionLivePassthroughKeyboardTests: XCTestCase {
     super.tearDown()
   }
 
-  private func startSession(completion: @escaping AreaSelectionResultCompletion = { _ in }) throws -> AreaSelectionController {
+  private func startSession(
+    allowRepeat: Bool = false,
+    completion: @escaping AreaSelectionResultCompletion = { _ in }
+  ) throws -> AreaSelectionController {
     try skipIfRunningInCI(
       "Presents real overlay windows via the shared AreaSelectionController, which is flaky on headless CI runners"
     )
     let controller = AreaSelectionController.shared
-    controller.startSelection(mode: .screenshot, backdrops: [:], completion: completion)
+    controller.startSelection(
+      mode: .screenshot, backdrops: [:], applicationConfiguration: nil,
+      allowsRepeatAreaCompletion: allowRepeat, completion: completion
+    )
     guard !NSScreen.screens.isEmpty else {
       controller.cancelSelection()
       throw XCTSkip("no screens (headless host)")
@@ -37,6 +43,51 @@ final class AreaSelectionLivePassthroughKeyboardTests: XCTestCase {
     let event = try XCTUnwrap(CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: down))
     event.flags = flags
     return event
+  }
+
+  func testRecallKeysPreviewMoveAndConfirmWithoutChangingInstantRepeat() throws {
+    let frame = try XCTUnwrap(NSScreen.screens.first?.frame)
+    let latest = CGRect(x: frame.midX, y: frame.midY, width: 90, height: 45)
+    let previous = latest.offsetBy(dx: -100, dy: -100)
+    let defaults = UserDefaults.standard
+    let keys = [PreferencesKeys.screenshotLastAreaRect, PreferencesKeys.screenshotRecentAreaRects]
+    let saved = keys.map { defaults.object(forKey: $0) }
+    defer {
+      for (key, value) in zip(keys, saved) { defaults.set(value, forKey: key) }
+    }
+    for key in keys { defaults.removeObject(forKey: key) }
+    ScreenshotLastAreaStore.save(previous)
+    ScreenshotLastAreaStore.save(latest)
+
+    var results: [AreaSelectionResult?] = []
+    let controller = try startSession(allowRepeat: true) { results.append($0) }
+    func press(_ code: CGKeyCode, down: Bool = true) throws {
+      XCTAssertTrue(controller.testHandleLivePassthroughKey(try keyEvent(code, down: down)))
+    }
+    try press(43) // comma
+    try press(43)
+    try press(47) // period
+    try press(43)
+    XCTAssertTrue(results.isEmpty)
+    let anchor = CGPoint(x: 200, y: 200) // Quartz global coordinates, y grows downward
+    controller.eventTapDidObserveMouseMoved(at: anchor)
+    try press(49)
+    controller.eventTapDidObserveMouseMoved(at: CGPoint(x: 215, y: 220))
+    try press(49, down: false)
+    try press(36)
+    XCTAssertEqual(results.count, 1)
+    XCTAssertEqual((results.last ?? nil)?.rect, previous.offsetBy(dx: 15, dy: -20))
+
+    _ = try startSession(allowRepeat: true) { results.append($0) }
+    try press(43)
+    try press(53)
+    XCTAssertEqual(results.count, 2)
+    XCTAssertNil(results.last ?? nil)
+
+    _ = try startSession(allowRepeat: true) { results.append($0) }
+    try press(36)
+    XCTAssertEqual(results.count, 3)
+    XCTAssertEqual((results.last ?? nil)?.rect, latest)
   }
 
   func testEscape_isConsumedAndCancelsSession() throws {

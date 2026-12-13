@@ -136,6 +136,7 @@ final class AreaSelectionController: NSObject {
   private var captureModifiers = AreaCaptureModifiers(launchFlags: [])
   private var localModifierMonitor: Any?
   private var globalModifierMonitor: Any?
+  private var recall: AreaRecall?
   private var manualSelectionStartPoint: CGPoint?
   private var manualSelectionCurrentPoint: CGPoint?
   private weak var manualSelectionSourceWindow: AreaSelectionWindow?
@@ -1086,7 +1087,7 @@ final class AreaSelectionController: NSObject {
 
   private func isSessionKeyEvent(_ event: NSEvent) -> Bool {
     event.keyCode == 53 || isApplicationToggleEvent(event) || isFullDisplayToggleEvent(event)
-      || isRepeatAreaEvent(event)
+      || isRepeatAreaEvent(event) || isRecallEvent(event)
   }
 
   private func handleSessionKeyEvent(_ event: NSEvent) -> Bool {
@@ -1106,9 +1107,68 @@ final class AreaSelectionController: NSObject {
       return completeWithLastAreaSelection()
     }
 
-    guard isApplicationToggleEvent(event) else { return false }
+    if !isApplicationToggleEvent(event) {
+      guard isRecallEvent(event) else { return false }
+      previewRecentArea(older: event.keyCode == 43)
+      return true
+    }
     switchInteractionMode(with: .applicationToggle)
     return true
+  }
+
+  private func isRecallEvent(_ event: NSEvent) -> Bool {
+    allowsRepeatAreaCompletion && interactionMode == .manualRegion
+      && (event.keyCode == 43 || event.keyCode == 47) // comma, period
+      && event.modifierFlags.intersection([.command, .option, .control]).isEmpty
+      && manualSelectionStartPoint == nil
+      && !windowPool.values.contains { $0.overlayView.hasPendingClick || $0.overlayView.isManualSelectionInProgress }
+  }
+
+  private var recallPointer: CGPoint {
+    guard isLivePassthroughInputActive else { return NSEvent.mouseLocation }
+    let quartz = lastLivePassthroughPointerLocation ?? CGEvent(source: nil)?.location ?? .zero
+    return appKitScreenPoint(fromQuartzGlobalPoint: quartz)
+  }
+
+  private func previewRecentArea(older: Bool) {
+    if recall != nil {
+      recall?.cycle(older: older)
+    } else {
+      guard let initial = AreaRecall(areas: ScreenshotLastAreaStore.recent(), older: older) else {
+        NSSound.beep()
+        return
+      }
+      recall = initial
+      if !isLivePassthroughKeyboardActive { installSelectionSpaceMonitors() }
+      for window in windowPool.values {
+        window.overlayView.recallPointerHandler = { [weak self] point in
+          guard let self else { return }
+          if let point {
+            self.updateRecall(at: point)
+          } else {
+            self.clearRecall()
+            self.renderManualSelectionIfNeeded()
+          }
+        }
+      }
+    }
+    if isLivePassthroughInputActive { revealLivePassthroughDimIfNeeded() }
+    renderManualSelectionIfNeeded()
+  }
+
+  private func updateRecall(at point: CGPoint) {
+    guard recall != nil else { return }
+    recall?.move(to: point, screens: NSScreen.screens.map(\.frame))
+    renderManualSelectionIfNeeded(at: point)
+  }
+
+  private func clearRecall() {
+    guard recall != nil else { return }
+    recall = nil
+    removeManualSelectionMonitor()
+    for window in windowPool.values {
+      window.overlayView.recallPointerHandler = nil
+    }
   }
 
   /// Return or keypad Enter toggles whole-display mode. Recording sessions only; the key is
@@ -1129,7 +1189,7 @@ final class AreaSelectionController: NSObject {
   private func completeWithLastAreaSelection() -> Bool {
     guard manualSelectionStartPoint == nil,
           !windowPool.values.contains(where: \.overlayView.isManualSelectionInProgress),
-          let rect = ScreenshotLastAreaStore.load() else {
+          let rect = recall?.rect ?? ScreenshotLastAreaStore.load() else {
       return false
     }
     let center = CGPoint(x: rect.midX, y: rect.midY)
@@ -1170,6 +1230,7 @@ final class AreaSelectionController: NSObject {
       "Area selection interaction mode toggled",
       context: ["mode": modeName]
     )
+    clearRecall()
     interactionMode = nextMode
     refreshPooledWindowsForInteractionModeChange()
   }
@@ -1576,6 +1637,7 @@ final class AreaSelectionController: NSObject {
   }
 
   private func removeEscapeMonitors() {
+    clearRecall()
     if let localModifierMonitor { NSEvent.removeMonitor(localModifierMonitor) }
     if let globalModifierMonitor { NSEvent.removeMonitor(globalModifierMonitor) }
     localModifierMonitor = nil
@@ -1889,7 +1951,7 @@ final class AreaSelectionController: NSObject {
       if pooledWindow == pointerWindow {
         pooledWindow.overlayView.handleLivePassthroughMouseMoved(atScreenPoint: screenPoint)
       } else {
-        pooledWindow.overlayView.hideSizeIndicator()
+        if recall == nil { pooledWindow.overlayView.hideSizeIndicator() }
         pooledWindow.overlayView.hideMagnifier()
         pooledWindow.overlayView.hideCursorProxy()
       }
@@ -2159,6 +2221,16 @@ final class AreaSelectionController: NSObject {
 
   private func handleManualSelectionSpaceEvent(_ event: NSEvent) -> Bool {
     guard event.keyCode == 49 else { return false }
+    if recall != nil {
+      if event.type == .keyDown {
+        guard event.modifierFlags.intersection([.command, .option, .control]).isEmpty else { return false }
+        recall?.beginMove(at: recallPointer)
+      } else if event.type == .keyUp {
+        updateRecall(at: recallPointer)
+        recall?.endMove()
+      }
+      return true
+    }
     guard let start = manualSelectionStartPoint, let current = manualSelectionCurrentPoint else { return false }
     switch event.type {
     case .keyDown:
@@ -2239,6 +2311,29 @@ final class AreaSelectionController: NSObject {
     }
   }
 
+  private func installSelectionSpaceMonitors() {
+    if manualSelectionKeyLocalMonitor == nil {
+      manualSelectionKeyLocalMonitor = NSEvent.addLocalMonitorForEvents(
+        matching: [.keyDown, .keyUp]
+      ) { [weak self] event in
+        var handled = false
+        MainActor.assumeIsolated {
+          handled = self?.handleManualSelectionSpaceEvent(event) ?? false
+        }
+        return handled ? nil : event
+      }
+    }
+    if manualSelectionKeyGlobalMonitor == nil {
+      manualSelectionKeyGlobalMonitor = NSEvent.addGlobalMonitorForEvents(
+        matching: [.keyDown, .keyUp]
+      ) { [weak self] event in
+        MainActor.assumeIsolated {
+          _ = self?.handleManualSelectionSpaceEvent(event)
+        }
+      }
+    }
+  }
+
   private func installManualSelectionMonitorIfNeeded() {
     guard manualSelectionLocalMonitor == nil else { return }
     if appActivationObserver == nil {
@@ -2265,26 +2360,7 @@ final class AreaSelectionController: NSObject {
       return consume ? nil : event
     }
 
-    if manualSelectionKeyLocalMonitor == nil {
-      manualSelectionKeyLocalMonitor = NSEvent.addLocalMonitorForEvents(
-        matching: [.keyDown, .keyUp]
-      ) { [weak self] event in
-        var handled = false
-        MainActor.assumeIsolated {
-          handled = self?.handleManualSelectionSpaceEvent(event) ?? false
-        }
-        return handled ? nil : event
-      }
-    }
-    if manualSelectionKeyGlobalMonitor == nil {
-      manualSelectionKeyGlobalMonitor = NSEvent.addGlobalMonitorForEvents(
-        matching: [.keyDown, .keyUp]
-      ) { [weak self] event in
-        MainActor.assumeIsolated {
-          _ = self?.handleManualSelectionSpaceEvent(event)
-        }
-      }
-    }
+    installSelectionSpaceMonitors()
 
     // Global monitor receives drag/up even while Snapzy is inactive (the first ⌘⇧4 gesture on a
     // nonactivating overlay). The handlers are idempotent — `updateManualSelection` just records
@@ -2391,16 +2467,16 @@ final class AreaSelectionController: NSObject {
     deferredBackdropDisplayIDs.removeAll()
   }
 
-  private func renderManualSelectionIfNeeded() {
+  private func renderManualSelectionIfNeeded(at pointer: CGPoint? = nil) {
     #if DEBUG
       testManualSelectionRenderPassCount += 1
     #endif
-    let rect = manualSelectionRect
-    let currentPoint = manualSelectionCurrentPoint
+    let rect = recall?.rect ?? manualSelectionRect
+    let currentPoint = recall == nil ? manualSelectionCurrentPoint : (pointer ?? recallPointer)
     for (_, window) in windowPool {
       window.overlayView.renderManualSelection(
         screenRect: rect,
-        currentScreenPoint: currentPoint
+        currentScreenPoint: currentPoint, recallPosition: recall?.position
       )
     }
   }
@@ -3193,7 +3269,7 @@ final class AreaSelectionOverlayView: NSView {
   }
 
   override func mouseEntered(with event: NSEvent) {
-    guard !isLivePassthroughInput else { return }
+    guard !isLivePassthroughInput, recallPointerHandler == nil else { return }
     delegate?.overlayViewDidRequestDisplayActivation(self)
     applyActiveCursor()
     let point = convert(event.locationInWindow, from: nil)
@@ -3206,7 +3282,7 @@ final class AreaSelectionOverlayView: NSView {
   }
 
   override func mouseExited(with _: NSEvent) {
-    guard !isLivePassthroughInput else { return }
+    guard !isLivePassthroughInput, recallPointerHandler == nil else { return }
     NSCursor.arrow.set()
     hideSizeIndicator()
     hideMagnifier()
@@ -4240,6 +4316,10 @@ final class AreaSelectionOverlayView: NSView {
     let localY = Int(bounds.height - point.y)
     let text = "\(localX)\n\(localY)"
 
+    showIndicator(text, at: point)
+  }
+
+  private func showIndicator(_ text: String, at point: CGPoint) {
     let attributes = coordinateTextAttributes
     let textSize: CGSize
     // Same per-tick re-raster guard as `updateSizeIndicator` (shared layer + cache).
@@ -4400,7 +4480,10 @@ final class AreaSelectionOverlayView: NSView {
     updateModeHint()
   }
 
-  func renderManualSelection(screenRect: CGRect?, currentScreenPoint: CGPoint?) {
+  /// A move updates the preview. A fresh press dismisses it before starting a normal drag.
+  var recallPointerHandler: ((CGPoint?) -> Void)?
+
+  func renderManualSelection(screenRect: CGRect?, currentScreenPoint: CGPoint?, recallPosition: String? = nil) {
     guard interactionMode == .manualRegion else { return }
 
     let pointerIsOverView = isMouseOver
@@ -4420,7 +4503,9 @@ final class AreaSelectionOverlayView: NSView {
       localCurrentPoint = nil
     }
 
-    if magnifier.zoom > 1.0 {
+    if recallPosition != nil {
+      hideMagnifier()
+    } else if magnifier.zoom > 1.0 {
       updateMagnifier(at: currentMousePosition)
     }
 
@@ -4483,7 +4568,11 @@ final class AreaSelectionOverlayView: NSView {
         updateInsideOverlayAppearance(for: localRect)
         insideSelectionOverlayLayer.isHidden = false
       }
-      if showsCurrentPointer {
+      if let recallPosition {
+        let size = screenRect.size
+        let label = "\(recallPosition)   \(Int(size.width)) × \(Int(size.height))"
+        showIndicator(label, at: CGPoint(x: localRect.minX, y: localRect.maxY))
+      } else if showsCurrentPointer {
         updateSizeIndicator(for: localRect, measuredSize: screenRect.size)
       } else {
         hideSizeIndicator()
@@ -4788,6 +4877,10 @@ final class AreaSelectionOverlayView: NSView {
   // MARK: - Shared Mouse Handling
 
   private func handlePrimaryMouseDown(at point: CGPoint) {
+    if let recallPointerHandler {
+      recallPointerHandler(nil)
+      hoveredWindowCandidate = nil
+    }
     currentMousePosition = point
     if let areaWindow = window as? AreaSelectionWindow {
       DiagnosticLogger.shared.log(
@@ -4938,6 +5031,10 @@ final class AreaSelectionOverlayView: NSView {
 
   private func handlePrimaryMouseMoved(at point: CGPoint) {
     currentMousePosition = point
+    if let recallPointerHandler, let window {
+      recallPointerHandler(window.convertPoint(toScreen: convert(point, to: nil)))
+      return
+    }
     delegate?.overlayViewDidRequestDisplayActivation(self)
     applyActiveCursor()
     updateCoordinateIndicator(at: point)
