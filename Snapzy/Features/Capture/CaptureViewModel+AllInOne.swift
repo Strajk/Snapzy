@@ -265,6 +265,8 @@ extension ScreenCaptureViewModel {
 
       self.lastCaptureResult = result
       switch result {
+      case .copiedToClipboard:
+        self.reportAreaResult(result, context: context)
       case .success(let url):
         SoundManager.playScreenshotCapture()
         switch mode {
@@ -629,8 +631,8 @@ extension ScreenCaptureViewModel {
         )
         self.lastCaptureResult = result
         switch result {
-        case .success:
-          SoundManager.playScreenshotCapture()
+        case .success, .copiedToClipboard:
+          self.reportAreaResult(result, context: selectionContext)
         case .failure(let error):
           AppToastManager.shared.show(message: error.localizedDescription, style: .error, position: .bottomCenter)
           QuickAccessSound.failed.play()

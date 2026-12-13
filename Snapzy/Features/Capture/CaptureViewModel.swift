@@ -558,7 +558,7 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
     )
     lastCaptureResult = result
     switch result {
-    case .success:
+    case .success, .copiedToClipboard:
       SoundManager.playScreenshotCapture()
     case .failure(let error):
       AppToastManager.shared.show(
@@ -1356,7 +1356,7 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
         CaptureContext.fromPID(target.ownerPID, windowTitle: target.title)
           .withRouting(context.postCaptureRouting)
       case .rect, .display:
-        context
+        context.forAreaSelection(selection)
       }
 
       cancelLazyAreaSnapshotTasks(clearFailures: false)
@@ -1442,9 +1442,7 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
               self.lastCaptureResult = result
               if case .failure = self.lastCaptureResult { AutomationRunner.shared.abandon(routing: selectionContext.postCaptureRouting) }
 
-              if case .success = result {
-                SoundManager.playScreenshotCapture()
-              }
+              self.reportAreaResult(result, context: selectionContext)
             } catch let error as CaptureError {
               frozenSession.invalidate()
               self.isCapturing = false
@@ -1481,9 +1479,7 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
             self.lastCaptureResult = result
             if case .failure = self.lastCaptureResult { AutomationRunner.shared.abandon(routing: selectionContext.postCaptureRouting) }
 
-            if case .success = result {
-              SoundManager.playScreenshotCapture()
-            }
+            self.reportAreaResult(result, context: selectionContext)
           } else {
             frozenSession.invalidate()
             self.isCapturing = false
@@ -1523,9 +1519,7 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
           self.lastCaptureResult = result
           if case .failure = self.lastCaptureResult { AutomationRunner.shared.abandon(routing: selectionContext.postCaptureRouting) }
 
-          if case .success = result {
-            SoundManager.playScreenshotCapture()
-          }
+          self.reportAreaResult(result, context: selectionContext)
         }
       }
     }
@@ -1587,7 +1581,7 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
         CaptureContext.fromPID(target.ownerPID, windowTitle: target.title)
           .withRouting(context.postCaptureRouting)
       case .rect, .display:
-        context
+        context.forAreaSelection(selection)
       }
 
       // Frame lock: synchronously snapshot every display the `.rect` selection touches at
@@ -1657,9 +1651,21 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
         self.isCapturing = false
         self.lastCaptureResult = result
         if case .failure = self.lastCaptureResult { AutomationRunner.shared.abandon(routing: selectionContext.postCaptureRouting) }
-        if case .success = result {
-          SoundManager.playScreenshotCapture()
-        }
+        self.reportAreaResult(result, context: selectionContext)
+      }
+    }
+  }
+
+  func reportAreaResult(_ result: CaptureResult, context: CaptureContext) {
+    switch result {
+    case .success:
+      SoundManager.playScreenshotCapture()
+    case .copiedToClipboard:
+      SoundManager.playScreenshotCapture()
+      AppToastManager.shared.show(message: L10n.Common.copiedToClipboard, style: .success, position: .bottomCenter)
+    case .failure(let error):
+      if context.clipboardOnly {
+        AppToastManager.shared.show(message: error.localizedDescription, style: .error, position: .bottomCenter)
       }
     }
   }
@@ -2641,7 +2647,7 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
       lastCaptureResult = result
 
       switch result {
-      case .success:
+      case .success, .copiedToClipboard:
         SoundManager.playScreenshotCapture()
       case .failure(let error):
         AppToastManager.shared.show(
@@ -3345,7 +3351,7 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
               self.isCapturing = false
 
               switch result {
-              case .success:
+              case .success, .copiedToClipboard:
                 SoundManager.playScreenshotCapture()
               case .failure(let error):
                 AppToastManager.shared.show(

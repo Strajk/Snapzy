@@ -18,6 +18,16 @@ nonisolated struct CaptureContext: Equatable {
   /// Bundle id of the captured (or frontmost) app; automation conditions match on it.
   var bundleID: String? = nil
 
+  private(set) var clipboardOnly = false
+
+  func forAreaSelection(_ selection: AreaSelectionResult) -> CaptureContext {
+    guard case .rect = selection.target, case .screenshot = selection.mode,
+          selection.clipboardOnly, postCaptureRouting == .standard else { return self }
+    var copy = self
+    copy.clipboardOnly = true
+    return copy
+  }
+
   static let empty = CaptureContext(appName: nil, windowTitle: nil)
 
   /// Max characters for windowTitle in filenames to prevent excessively long paths.

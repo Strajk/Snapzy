@@ -1518,6 +1518,8 @@ final class ScrollingCaptureCoordinator {
       ScrollingCaptureSignpost.end(saveTrace)
       guard generation == sessionGeneration, let sessionModel = self.sessionModel else { return }
       switch result {
+      case .copiedToClipboard:
+        assertionFailure("Scrolling captures always save the stitched image")
       case .success:
         let usableReadyAt = ProcessInfo.processInfo.systemUptime
         sessionMetrics.recordUsableImageReady(at: usableReadyAt)

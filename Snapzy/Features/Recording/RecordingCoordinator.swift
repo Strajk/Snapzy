@@ -1499,7 +1499,7 @@ final class RecordingCoordinator: ObservableObject {
       }
 
       switch result {
-      case .success:
+      case .success, .copiedToClipboard:
         DiagnosticLogger.shared.log(.info, .recording, "Screenshot during recording captured")
         SoundManager.playScreenshotCapture()
       // PostCaptureActionHandler is triggered automatically via

@@ -1413,7 +1413,9 @@ final class AreaSelectionController: NSObject {
     }
   }
 
-  private func completeSelection(target: AreaSelectionTarget, from window: AreaSelectionWindow) {
+  private func completeSelection(
+    target: AreaSelectionTarget, from window: AreaSelectionWindow, clipboardOnly: Bool = false
+  ) {
     QuickAccessManager.shared.resumeAfterCapture()
     let rect = target.rect
     let intersectingDisplayIDs = displayIDsIntersecting(rect)
@@ -1473,7 +1475,8 @@ final class AreaSelectionController: NSObject {
           target: target,
           displayID: displayID,
           mode: selectionMode,
-          displayIDs: displayIDs.isEmpty ? [displayID] : displayIDs
+          displayIDs: displayIDs.isEmpty ? [displayID] : displayIDs,
+          clipboardOnly: clipboardOnly
         )
       )
     } else {
@@ -2213,7 +2216,9 @@ final class AreaSelectionController: NSObject {
     manualSelectionStartPoint = nil
     manualSelectionCurrentPoint = nil
     manualSelectionSourceWindow = nil
-    completeSelection(target: .rect(rect), from: sourceWindow)
+    completeSelection(
+      target: .rect(rect), from: sourceWindow, clipboardOnly: captureModifiers.active.contains(.control)
+    )
   }
 
   private var manualSelectionRect: CGRect? {
