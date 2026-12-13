@@ -51,11 +51,12 @@ struct AppLaunchPolicy {
   }
 
   var shouldStartInteractiveApplication: Bool {
-    if isRunningUnderXCTest && !allowsInteractiveXCTestHost {
-      return false
-    }
+    !isNonInteractiveTestHost && !isHeadlessDisplaySession
+  }
 
-    return !isHeadlessDisplaySession
+  // Tests can start capture controllers directly even when app startup was skipped.
+  var isNonInteractiveTestHost: Bool {
+    isRunningUnderXCTest && !allowsInteractiveXCTestHost
   }
 
   var isRunningUnderXCTest: Bool {

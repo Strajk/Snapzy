@@ -19,6 +19,30 @@ final class AreaSelectionSessionLifecycleTests: XCTestCase {
     super.tearDown()
   }
 
+  func testAutomaticCaptureDoesNotRequestAccessibilityOrInterceptInput() throws {
+    try skipIfRunningInCI("Presents real overlay windows")
+    try XCTSkipIf(ProcessInfo.processInfo.environment["SNAPZY_ALLOW_INTERACTIVE_XCTEST_HOST"] == "1")
+    try XCTSkipIf(NSScreen.screens.isEmpty)
+    guard AppLaunchPolicy().isNonInteractiveTestHost else {
+      return XCTFail("XCTest host was not recognized before capture")
+    }
+    let defaults = UserDefaults.standard
+    let original = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+    defer { defaults.setVolatileDomain(original, forName: UserDefaults.argumentDomain) }
+    var arguments = original
+    arguments[PreferencesKeys.screenshotLivePassthrough] = true
+    defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+
+    let controller = AreaSelectionController.shared
+    for _ in 0 ..< 2 {
+      controller.startSelection(mode: .screenshot, backdrops: [:]) { _ in }
+      XCTAssertTrue(controller.isPresenting)
+      XCTAssertFalse(controller.testRequestedLiveAccessibilityOrStartedTap)
+      controller.cancelSelection()
+    }
+    XCTAssertFalse(SmartElementQueryService.shared.ensureAccessibilityPermission())
+  }
+
   /// A second `startSelection` while a session is presenting must cancel the first session
   /// through the normal path — invoking its completion exactly once with nil — so the first
   /// caller's state (e.g. `ScreenCaptureViewModel.isAreaSelectionActive`) can reset instead of

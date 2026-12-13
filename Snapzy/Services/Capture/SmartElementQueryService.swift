@@ -169,6 +169,7 @@ final class SmartElementQueryService {
   /// checker.
   @discardableResult
   func ensureAccessibilityPermission() -> Bool {
+    guard !AppLaunchPolicy().isNonInteractiveTestHost else { return false }
     if AXIsProcessTrusted() { return true }
     let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
     _ = AXIsProcessTrustedWithOptions(options)

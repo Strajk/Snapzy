@@ -1789,6 +1789,10 @@ final class AreaSelectionController: NSObject {
   /// creation fails) the session falls back to legacy window-event input — nothing regresses.
   private func startLivePassthroughInputIfNeeded() {
     guard shouldUseLivePassthroughInput(mode: selectionMode, backdrops: selectionBackdrops) else { return }
+    // Each XCTest worker is a separate process. Even a once-per-process prompt
+    // interrupts the user repeatedly, and a trusted worker would consume real input.
+    // Overlay tests inject events directly through the test hooks below.
+    guard !AppLaunchPolicy().isNonInteractiveTestHost else { return }
     guard livePassthroughEventTap.isAvailable else {
       if !Self.hasPromptedLivePassthroughAccessibility {
         Self.hasPromptedLivePassthroughAccessibility = true
@@ -2019,6 +2023,10 @@ final class AreaSelectionController: NSObject {
   }
 
   #if DEBUG
+    var testRequestedLiveAccessibilityOrStartedTap: Bool {
+      Self.hasPromptedLivePassthroughAccessibility || livePassthroughEventTap.isRunning
+    }
+
     /// Test-only mirror of `eventTapDidReceiveButton`, for exercising `handleLivePassthroughButton`'s
     /// dispatch without a real (Accessibility-gated) event tap running — forces
     /// `isLivePassthroughInputActive` on for the call.

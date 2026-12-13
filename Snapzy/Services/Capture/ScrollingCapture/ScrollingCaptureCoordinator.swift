@@ -1291,6 +1291,7 @@ final class ScrollingCaptureCoordinator {
   }
 
   private func requestAccessibilityPermissionForAutoScrollIfNeeded() -> Bool {
+    guard !AppLaunchPolicy().isNonInteractiveTestHost else { return false }
     if AXIsProcessTrusted() {
       return true
     }
