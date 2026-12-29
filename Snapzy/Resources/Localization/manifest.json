@@ -147,6 +147,12 @@
       ]
     },
     {
+      "file": "Features/Compare.xcstrings",
+      "prefixes": [
+        "compare."
+      ]
+    },
+    {
       "file": "Features/CommandLine.xcstrings",
       "prefixes": [
         "command-line."

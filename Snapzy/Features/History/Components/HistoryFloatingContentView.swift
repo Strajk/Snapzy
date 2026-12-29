@@ -72,6 +72,13 @@ struct HistoryFloatingContentView: View {
     expandedRecords.filter { expandedSelectedIds.contains($0.id) }
   }
 
+  /// The selection when it is exactly two captures. Videos and missing files stay in, so that
+  /// Compare can say why they do not work.
+  private var comparisonRecords: [CaptureHistoryRecord] {
+    guard expandedSelectedIds.count == 2 else { return [] }
+    return expandedSelectedRecords
+  }
+
   private var basePanelSize: CGSize {
     HistoryFloatingLayout.basePanelSize(for: manager.presentationMode)
   }
@@ -455,6 +462,15 @@ struct HistoryFloatingContentView: View {
         )
       }
 
+      if !comparisonRecords.isEmpty {
+        selectionControlButton(
+          title: L10n.Compare.menuItem,
+          systemName: "rectangle.split.2x1",
+          action: { HistoryWindowController.shared.compare(comparisonRecords) }
+        )
+        .help(L10n.Compare.menuHelp)
+      }
+
       selectionControlButton(
         title: L10n.PreferencesHistory.clearSelection,
         systemName: "xmark.circle",
@@ -486,7 +502,8 @@ struct HistoryFloatingContentView: View {
   }
 
   private var expandedGrid: some View {
-    ScrollViewReader { proxy in
+    let comparisonRecords = comparisonRecords
+    return ScrollViewReader { proxy in
       ScrollView(.vertical, showsIndicators: false) {
         LazyVGrid(columns: expandedColumns, spacing: 12) {
           ForEach(expandedRecords) { record in
@@ -505,7 +522,7 @@ struct HistoryFloatingContentView: View {
             .id(record.id)
             .zIndex(expandedFocusedId == record.id ? 1 : 0)
             .contextMenu {
-              HistoryContextMenu(record: record)
+              HistoryContextMenu(record: record, comparisonRecords: comparisonRecords)
             }
           }
         }

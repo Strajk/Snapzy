@@ -269,6 +269,7 @@ SnapzyUITests/
 | `Features/Recording/` | Recording toolbar, overlays, live annotation, stop/GIF handoff |
 | `Features/QuickAccess/` | Floating post-capture stack, temp-file persistence UX, drag-to-app, pinned screenshot windows; `Services/QuickAccessActionPerformer` runs card Copy / Upload through automation step handlers |
 | `Features/History/` | Floating capture history panel, compact/expanded cards, restore flow, and direct file drag-out |
+| `Features/Compare/` | Before/after window for two screenshots: slider, linked side by side, pixel difference, image export (see [`COMPARE.md`](COMPARE.md)) |
 | `Features/Annotate/` | Image editor, export, crop, blur, mockup, cutout-aware editing, inline area annotate |
 | `Features/VideoEditor/` | Trim, zoom, speed (timelapse) segments, background, Smart Camera, GIF/video export |
 | `Features/Preferences/` | General, Capture, Quick Access, Shortcuts, Permissions, History storage/retention, Cloud, Advanced, About tabs |

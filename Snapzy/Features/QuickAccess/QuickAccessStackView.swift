@@ -23,7 +23,8 @@ struct QuickAccessStackView: View {
         QuickAccessCardView(
           item: item,
           manager: manager,
-          selectionIndex: manager.dragSelection.firstIndex(of: item.id)
+          selectionIndex: manager.dragSelection.firstIndex(of: item.id),
+          offersCompare: manager.dragSelection.count == 2 && manager.dragSelection.contains(item.id)
         )
         .id(item.id)
         .transition(cardTransition(for: item))

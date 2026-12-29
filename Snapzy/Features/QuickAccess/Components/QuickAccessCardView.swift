@@ -14,6 +14,9 @@ struct QuickAccessCardView: View {
   let item: QuickAccessItem
   let manager: QuickAccessManager
   let selectionIndex: Int?
+  /// This card and exactly one other are Shift-selected. Passed in because the card does not
+  /// observe the manager, and selecting the second card changes nothing else on the first.
+  var offersCompare = false
   var onHover: ((Bool) -> Void)? = nil
 
   @ObservedObject private var preferencesManager = PreferencesManager.shared
@@ -774,6 +777,21 @@ struct QuickAccessCardView: View {
     if !contextActions.contains(.uploadToCloud), let automationsEntry = runAutomationContextMenuEntry {
       let destructiveIndex = entries.firstIndex { if case .separator = $0 { return true } else { return false } }
       entries.insert(automationsEntry, at: destructiveIndex ?? entries.endIndex)
+    }
+
+    if offersCompare {
+      let manager = manager
+      entries.insert(
+        .action(
+          title: L10n.Compare.menuItem,
+          systemImage: "rectangle.split.2x1",
+          action: {
+            let selected = manager.items.filter { manager.dragSelection.contains($0.id) }
+            CompareManager.shared.open(selected.map(CompareSource.init(item:)))
+          }
+        ),
+        at: 0
+      )
     }
 
     // Rename is always offered (not a configurable slot action), just above Delete.

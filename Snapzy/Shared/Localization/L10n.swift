@@ -12,6 +12,7 @@ nonisolated enum L10n {
     ("action.", "Common"),
     ("automations.", "Automations"),
     ("combine.", "Combine"),
+    ("compare.", "Compare"),
     ("command-line.", "CommandLine"),
     ("menu.", "Menubar"),
     ("common.", "Common"),
