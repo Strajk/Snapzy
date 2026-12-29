@@ -10,6 +10,7 @@ import SwiftUI
 struct HistoryEmptyStateView: View {
   let filter: CaptureHistoryType?
   let hasSearch: Bool
+  @ObservedObject private var textIndexer = HistoryTextIndexer.shared
 
   var body: some View {
     VStack(spacing: 10) {
@@ -57,6 +58,7 @@ struct HistoryEmptyStateView: View {
 
   private var subtitle: String {
     if hasSearch {
+      if case .indexing = textIndexer.status { return L10n.HistoryTextSearch.emptyStillIndexing }
       return L10n.PreferencesHistory.emptySearchHint
     }
     return L10n.PreferencesHistory.emptyHint

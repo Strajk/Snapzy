@@ -47,6 +47,12 @@
       ]
     },
     {
+      "file": "Features/HistoryTextSearch.xcstrings",
+      "prefixes": [
+        "history-text-search."
+      ]
+    },
+    {
       "file": "Features/Menubar.xcstrings",
       "prefixes": [
         "menu."

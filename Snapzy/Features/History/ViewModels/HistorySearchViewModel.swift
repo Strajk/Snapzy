@@ -14,8 +14,12 @@ final class HistorySearchViewModel: ObservableObject {
   @Published var selectedFilter: CaptureHistoryType? = nil
   @Published var selectedTimeFilter: HistoryFloatingTimeFilter = .all
   @Published private(set) var filteredRecords: [CaptureHistoryRecord] = []
+  /// Excerpts for the filtered records that matched by their recognized text.
+  @Published private(set) var textSnippets: [UUID: HistoryTextSnippet] = [:]
 
   private let store = CaptureHistoryStore.shared
+  /// Serial: a slow text search must not finish after, and replace, a newer one.
+  private let searchQueue = DispatchQueue(label: "com.snapzy.history.search", qos: .userInitiated)
   private var cancellables = Set<AnyCancellable>()
 
   init(
@@ -26,30 +30,39 @@ final class HistorySearchViewModel: ObservableObject {
     let textSource = searchTextPublisher ?? $searchText.eraseToAnyPublisher()
     let filterSource = selectedFilterPublisher ?? $selectedFilter.eraseToAnyPublisher()
     let timeSource = selectedTimeFilterPublisher ?? $selectedTimeFilter.eraseToAnyPublisher()
+    let textIndex = HistoryTextIndexer.shared.store
+    // An open search picks up screenshots as they are read.
+    let recordsSource = store.$records.combineLatest(
+      HistoryTextIndexer.shared.contentDidChange
+        .throttle(for: .seconds(1), scheduler: RunLoop.main, latest: true)
+        .prepend(())
+    ) { records, _ in records }
 
     Publishers.CombineLatest4(
-      store.$records,
+      recordsSource,
       textSource
         .debounce(for: .milliseconds(150), scheduler: RunLoop.main)
         .removeDuplicates(),
       filterSource,
       timeSource
     )
-    .receive(on: DispatchQueue.global(qos: .userInitiated))
+    .receive(on: searchQueue)
     .map { records, searchText, selectedFilter, selectedTimeFilter in
-      let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+      let query = HistoryTextQuery(searchText)
       let now = Date()
       
-      return records.filter { record in
+      let candidates = records.filter { record in
         let matchesType = selectedFilter == nil || record.captureType == selectedFilter
         let matchesTime = selectedTimeFilter == .all || selectedTimeFilter.includes(record.capturedAt, relativeTo: now)
-        let matchesSearch = query.isEmpty || record.fileName.localizedCaseInsensitiveContains(query)
-        return matchesType && matchesTime && matchesSearch
+        return matchesType && matchesTime
       }
+      return HistoryTextSearch.run(query, in: candidates, index: textIndex)
     }
     .receive(on: RunLoop.main)
-    .sink { [weak self] filtered in
-      self?.filteredRecords = filtered
+    .sink { [weak self] result in
+      guard let self else { return }
+      if textSnippets != result.snippets { textSnippets = result.snippets }
+      if filteredRecords != result.records { filteredRecords = result.records }
     }
     .store(in: &cancellables)
   }

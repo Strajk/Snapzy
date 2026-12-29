@@ -233,6 +233,7 @@ enum SnapzyConfigurationExporter {
     writer.value("max_count", defaults.integerValue(PreferencesKeys.historyMaxCount, default: 500))
     writer.value("background_style", HistoryBackgroundStyle.currentStoredStyle(userDefaults: defaults).rawValue)
     writer.value("open_on_launch", defaults.boolValue(PreferencesKeys.historyOpenOnLaunch, default: false))
+    writer.value("text_search", defaults.snapzyHistoryTextSearchEnabled)
 
     writer.section("history.floating")
     writer.value("enabled", manager.isEnabled)

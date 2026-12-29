@@ -186,6 +186,7 @@ enum SnapzyConfigurationDefaultDocument {
     writer.value("max_count", 500)
     writer.value("background_style", HistoryBackgroundStyle.defaultStyle.rawValue)
     writer.value("open_on_launch", false)
+    writer.value("text_search", true)
 
     writer.section("history.floating")
     writer.value("enabled", true)

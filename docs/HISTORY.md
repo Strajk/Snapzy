@@ -13,7 +13,7 @@ Persistent history of screenshots, videos, and GIFs backed by GRDB SQLite, surfa
 - `HistoryFloatingManager` — panel state. Modes `compact` / `expanded`; position `topCenter` / `bottomCenter` (`HistoryPanelPosition.center` exists for config import, not in UI); panel scale 0.8–1.4 (`history.floating.scale`); `maxDisplayedItems` default 10; background `HistoryBackgroundStyle` hud / solid; toggle-mode shortcut default ⌘E (`defaultToggleModeShortcut`); pin state `isPinned` (session-based, elevated window level `floating + 2`, suppresses auto-dismiss on blur).
 - `HistoryFloatingPanel` keyboard: unmodified Left/Right moves the compact carousel focus one card at a time; expanded-grid arrows move within the four-column grid without wrapping. With one expanded card selected and focused, an unmodified arrow moves both selection and focus; with zero or multiple cards selected, or when a singleton selection differs from focus, it moves focus only. Shift-click and Shift+arrows share a reversible selected range, including after a singleton focus move. Enter opens the focused card even during multi-selection. ⌘C copies selected records (or the focused card when none are selected), ⌘A selects all, ⌘P toggles pin, and ⌫ deletes selected records. Search-field caret movement remains native; arrow and panel shortcuts are suppressed while text input is active.
 - Compact: type filter pills + horizontal `HistoryCompactCarouselView` cards + trailing controls (Open Full History, Pin, Close).
-- Expanded: type pills + filename search (150ms debounce, `HistorySearchViewModel`) + time filters all / 24H / 7D / 30D (`HistoryFloatingTimeFilter`) + 4-column grid + multi-select + selection bar + custom `HistoryFloatingScrollbar` + trailing controls (Collapse, Pin, Close).
+- Expanded: type pills + search by filename or text in the screenshot (150ms debounce, `HistorySearchViewModel`, see [Text Search](#text-search)) + time filters all / 24H / 7D / 30D (`HistoryFloatingTimeFilter`) + 4-column grid + multi-select + selection bar + custom `HistoryFloatingScrollbar` + trailing controls (Collapse, Pin, Close).
 
 ## Card Actions
 
@@ -22,6 +22,19 @@ Persistent history of screenshots, videos, and GIFs backed by GRDB SQLite, surfa
 - Compact-carousel and expanded-grid cards also support native file drag-out. Dragging a card carries its existing screenshot, video, or GIF file directly to Finder, Messages, Mail, Notes, Slack, Discord, browser file-upload controls, editors, and other compatible drop targets. Single-click selection and double-click editor opening remain unchanged. When a scrollable list receives an unambiguous primary-axis mouse drag, the list keeps scrolling; cross-axis or diagonal card movement starts the file drag.
 - History drag is file-centric: apps that only accept inline pixel data may reject it, and cards whose source file is missing do not start a drag. History records and files remain in place after a successful drop.
 - Cloud upload here is manual; commit `dd4ccd5` removed only the after-capture auto-upload preference option, not this surface.
+
+## Text Search
+
+The expanded panel's search field matches the filename or the text visible in a screenshot. Code: `Services/History/TextSearch/`.
+
+- **Matching** (`HistoryTextQuery`): the query is split on whitespace; every word must appear in the filename or the recognized text, in any order, as a substring. Case, diacritics and character width are ignored, including stroke letters Foundation keeps apart (đ, ł, ø, ı). A card that needed its text to match shows a two-line `HistoryTextSnippet` with the matches highlighted.
+- **Recognition** (`HistoryTextRecognizer`): the built-in Vision engine through its own `OCRService` instance calling `recognizeWithVision` (`recognizeLayout` for tiles, which need positions). Neither reads `ocr.selectedModel`, so a custom endpoint cannot receive these images. Vision runs at utility priority and without the fast helper. Screenshots only: no videos or GIFs. The OCR language is the app language at the time of reading; changing it does not read old captures again.
+- **Large images** (`HistoryTextImage`): decoded at up to 64 MP (larger ones are scaled down to fit), then every image is read in overlapping tiles of at most 1024 px per side. `HistoryTextTileMerger` joins the lines the seams cut, using the overlap, so no half words are indexed. In larger pieces Vision loses small text; in a long scrolling capture read whole, nearly all of it.
+- **Indexing** (`HistoryTextIndexer`, started by `AppCoordinator`): there is no saved queue. A pass compares History with the index and reads what is missing or outdated, newest first, one at a time. Passes start 20 s after launch and 3 s after a History change. The indexer waits while a capture, recording, scrolling capture or Capture Text runs, and while the Mac is thermally throttled. A Vision call already running is not interrupted.
+- **Following the file**: entries are keyed by record id, so rename and move keep them. File size and modification date form the signature; a different one means the text is read again. When the file is missing, text read earlier stays until the record goes.
+- **Failures**: a file that cannot be read is given up after three attempts, counted before decoding so a crash counts too. An unavailable Vision engine does not count; indexing tries again after 10 minutes.
+- **Storage** (`HistoryTextIndexStore`): `~/Library/Application Support/Snapzy/HistoryTextIndex/index.sqlite`, separate from `snapzy.db` and without migrations. A damaged file or another schema version is deleted and rebuilt. Text is capped at 100,000 characters per screenshot. The folder is user-only (0700) and excluded from backups.
+- **Deletion**: a record that leaves History by any route (delete, Clear History, retention) loses its text as soon as the store publishes the change, and `secure_delete` overwrites it on disk. An empty record list clears the index only when a direct database read confirms History is empty. Turning off `history.textSearch.enabled` (default on; `[history] text_search` in config.toml) deletes the whole folder.
 
 ## Rename
 
@@ -85,7 +98,7 @@ flowchart TD
 
 ## Preferences Surface
 
-Settings → History: enable toggle, floating panel (position, scale, max items, background, toggle-mode shortcut), display, retention days / max count, storage info. See [PREFERENCES.md](PREFERENCES.md).
+Settings → History: enable toggle, floating panel (position, scale, max items, background, toggle-mode shortcut), display, text search toggle with indexing progress, retention days / max count, storage info. See [PREFERENCES.md](PREFERENCES.md).
 
 ## Dead / Legacy Code
 

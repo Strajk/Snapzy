@@ -209,6 +209,22 @@ final class SnapzyConfigurationImporterTests: XCTestCase {
     XCTAssertEqual(defaults.string(forKey: PreferencesKeys.screenshotMagnifierSize), "medium")
   }
 
+  func testHistoryTextSearchRoundTripsAndDefaultsToOn() {
+    let defaults = UserDefaultsFactory.make()
+    XCTAssertTrue(defaults.snapzyHistoryTextSearchEnabled)
+
+    defaults.set(false, forKey: PreferencesKeys.historyTextSearchEnabled)
+    let imported = UserDefaultsFactory.make()
+    let result = SnapzyConfigurationImporter.importTOML(
+      SnapzyConfigurationExporter.exportTOML(defaults: defaults), defaults: imported
+    )
+    XCTAssertFalse(result.hasErrors)
+    XCTAssertFalse(imported.snapzyHistoryTextSearchEnabled)
+
+    _ = SnapzyConfigurationImporter.importTOML(SnapzyConfigurationDefaultDocument.toml(), defaults: imported)
+    XCTAssertTrue(imported.snapzyHistoryTextSearchEnabled)
+  }
+
   func testImportRejectsUnsupportedSchemaBeforeMutatingDefaults() {
     let defaults = UserDefaultsFactory.make()
     defaults.set("png", forKey: PreferencesKeys.screenshotFormat)

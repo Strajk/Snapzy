@@ -496,6 +496,7 @@ struct HistoryFloatingContentView: View {
               isFocused: expandedFocusedId == record.id,
               emphasisMode: .focus,
               backgroundStyle: backgroundStyle,
+              textSnippet: searchViewModel.textSnippets[record.id],
               onTap: {
                 selectExpandedRecord(record)
               },

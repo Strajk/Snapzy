@@ -431,6 +431,8 @@ extension PreferencesSearchEntry {
             detail: L10n.PreferencesHistory.panelSizeDescription, keywords: ["scale", "thumbnail"]),
       .init(.history, section: display, title: L10n.PreferencesHistory.maxItemsTitle,
             detail: L10n.PreferencesHistory.maxItemsDescription, keywords: ["limit", "count"]),
+      .init(.history, section: L10n.HistoryTextSearch.section, title: L10n.HistoryTextSearch.toggleTitle,
+            detail: L10n.HistoryTextSearch.toggleHint, keywords: ["ocr", "text", "index", "privacy"]),
       .init(.history, section: retention, title: L10n.PreferencesHistory.retentionDaysTitle,
             keywords: ["retention", "delete", "days", "cleanup"]),
       .init(.history, section: retention, title: L10n.PreferencesHistory.maxCountTitle,

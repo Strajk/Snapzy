@@ -252,6 +252,7 @@ enum PreferencesKeys {
   static let historyBackgroundStyle = "history.backgroundStyle"
   static let historyFloatingScale = "history.floating.scale"
   static let historyOpenOnLaunch = "history.openOnLaunch"
+  static let historyTextSearchEnabled = "history.textSearch.enabled"
 
   // Cloud
   static let cloudProviderType = "cloud.providerType"

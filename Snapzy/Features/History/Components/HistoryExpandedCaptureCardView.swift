@@ -18,11 +18,13 @@ struct HistoryExpandedCaptureCardView: View, Equatable {
   let isFocused: Bool
   let emphasisMode: HistoryExpandedCardEmphasisMode
   let backgroundStyle: HistoryBackgroundStyle
+  var textSnippet: HistoryTextSnippet? = nil
   let onTap: () -> Void
   let reservedScrollAxis: QuickAccessDragScrollAxis?
 
   static func == (lhs: HistoryExpandedCaptureCardView, rhs: HistoryExpandedCaptureCardView) -> Bool {
     lhs.record == rhs.record &&
+    lhs.textSnippet == rhs.textSnippet &&
     lhs.isSelected == rhs.isSelected &&
     lhs.isFocused == rhs.isFocused &&
     lhs.emphasisMode == rhs.emphasisMode &&
@@ -50,6 +52,10 @@ struct HistoryExpandedCaptureCardView: View, Equatable {
           .foregroundColor(.primary)
           .lineLimit(1)
           .truncationMode(.middle)
+
+        if let textSnippet {
+          HistoryTextSnippetView(snippet: textSnippet)
+        }
 
         Text(relativeTimeString(from: record.capturedAt))
           .font(.system(size: 9.5, weight: .medium))

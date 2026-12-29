@@ -52,7 +52,7 @@ The TOML file covers portable app preferences:
 - After-capture actions for screenshot and recording: `save`, `ask_save_as`, `quick_access`, `copy_file`, and `open_annotate` under `[capture.after.screenshot]` / `[capture.after.recording]`. `save` and `ask_save_as` are mutually exclusive per capture type: if an imported file sets both to `true`, `ask_save_as` wins, `save` is turned off, and import reports a warning (import still proceeds). Cloud upload is not part of this matrix — it is manual-only from Quick Access, Annotate, Video Editor, and History surfaces.
 - Recording settings: format, quality, FPS, audio, microphone device id, cursor, click highlights, keystroke overlay, live annotation shortcuts, video editor zoom transition duration.
 - Quick Access: visibility, position, countdown behavior, gesture toggles, trackpad swipe mode, pinned image zoom mode (`pin_zoom_mode`: `fixedViewport` by default or `windowFollowsImage`), swipe left/right actions, hide card when window open, animation style, open in Finder after saving (`[quick_access] open_in_finder_after_save`, default `true`), action order, enabled actions, card slots, hover-activated card action shortcuts.
-- History: retention, maximum count, floating panel layout and filter.
+- History: retention, maximum count, search by text in screenshots (`[history] text_search`, default `true`; `false` deletes the recognized text), floating panel layout and filter.
 - Cloud metadata: provider, bucket, region, endpoint, custom domain, expiration, share link style (`[cloud] share_link_style`: `"descriptive"` or `"short"`, default `"descriptive"`, S3 and R2 only), upload window position, and with `provider = "custom_http"` the active custom uploader (`[cloud] custom_uploader = "<uuid>"`). Custom uploader definitions are not in the file: they stay in Settings → Cloud on each Mac (a synced file cannot point uploads at a new server).
 - Annotate preferences.
 - Global, overlay, Annotate tool, Annotate action, and Video Editor action shortcuts.
@@ -66,7 +66,7 @@ The export intentionally excludes secrets and machine-private state:
   import/export flow.
 - Cloud configured/password-protection state is not exported because it depends
   on local Keychain items.
-- Capture history, temp files, annotation sidecars, upload history, caches, and
+- Capture history, text recognized for History search, temp files, annotation sidecars, upload history, caches, and
   app diagnostics are not part of `config.toml`.
 - Apps approved or denied for the `snapzy` command (`cliApprovedCallers`) are
   machine-specific and never exported or imported; only `cli_enabled` travels.

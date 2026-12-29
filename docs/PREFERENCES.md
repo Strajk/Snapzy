@@ -112,6 +112,7 @@ Sidebar tab after Annotate (deep link `snapzy://settings/ai`, aliases `ask`, `as
 
 - **Floating Panel**: enable (`history.floating.enabled`), Panel Position (`history.floating.position`).
 - **Display**: Default Filter (all/screenshots/videos/gifs), Background Style (`history.backgroundStyle`, thumbnail picker), Panel Size scale slider (`history.floating.scale`), Max Items 3–20 (`history.floating.maxDisplayedItems`).
+- **Search**: Search Text in Screenshots (`history.textSearch.enabled`, default on) with a privacy line and indexing progress (`PreferencesHistoryTextSearchSection.swift`); turning it off deletes the index. See [HISTORY.md](HISTORY.md#text-search).
 - **Retention**: Retention Days 0–90, 0 = keep forever (`history.retentionDays`), Max Count 0–1000, 0 = unlimited (`history.maxCount`).
 - **Storage**: capture storage size + Open Capture Storage (`CaptureStorageManager`), Clear History with confirmation (`HistoryWindowController.deleteRecords`).
 - Master history enable (`history.enabled`) seeded on; see [APP_LIFECYCLE.md](APP_LIFECYCLE.md) for seeded defaults.

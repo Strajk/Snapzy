@@ -107,6 +107,8 @@ struct HistorySettingsView: View {
         }
       }
 
+      HistoryTextSearchSettingsSection()
+
       Section(L10n.PreferencesHistory.retentionSection) {
         SettingRow(
           title: L10n.PreferencesHistory.retentionDaysTitle,

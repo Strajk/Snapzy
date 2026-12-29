@@ -344,6 +344,7 @@ SnapzyUITests/
 | `Application Support/Snapzy/AnnotationSessions/` | Sidecar packages for committed editable screenshot annotation sessions |
 | `Application Support/Snapzy/VideoEditorFonts/` | Video Editor fonts the user imported or chose to download (OFL catalog); nothing is bundled with the app. Only manifest imports and hash-verified catalog folders are loaded |
 | `Application Support/Snapzy/snapzy.db` | Capture history and cloud upload history via GRDB |
+| `Application Support/Snapzy/HistoryTextIndex/` | Text recognized in History screenshots, for search. Rebuildable; deleted when the setting is turned off |
 | `~/.config/snapzy/config.toml` | User-managed TOML preferences file, created from the onboarding config access step or Settings -> Advanced after user-confirmed folder access, replaced by explicit Import/Restore defaults actions, auto-applied on launch when changed, and synced from current settings before Open config.toml when safe |
 
 ## Implementation Notes That Matter

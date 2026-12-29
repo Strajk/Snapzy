@@ -686,6 +686,9 @@ enum SnapzyConfigurationImporter {
     collectBool(&reader, "history", "open_on_launch", mutations: &mutations) {
       defaults.set($0, forKey: PreferencesKeys.historyOpenOnLaunch)
     }
+    collectBool(&reader, "history", "text_search", mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.historyTextSearchEnabled)
+    }
 
     let manager = HistoryFloatingManager.shared
     collectBool(&reader, "history", "floating", "enabled", mutations: &mutations) { manager.isEnabled = $0 }
