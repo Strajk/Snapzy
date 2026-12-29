@@ -278,6 +278,13 @@ final class AnnotateState: ObservableObject {
     defaults.object(forKey: PreferencesKeys.annotateAutoSelectTextEnabled) as? Bool ?? true
   }
 
+  /// Whether dragged and resized annotations snap to each other and to the canvas
+  /// (see AnnotateState+Alignment.swift). Read once per gesture, so open editors
+  /// follow the setting.
+  var isAlignmentGuidesEnabled: Bool {
+    defaults.object(forKey: PreferencesKeys.annotateAlignmentGuidesEnabled) as? Bool ?? true
+  }
+
   // MARK: Auto Translate (see AnnotateState+AutoTranslate.swift)
   @Published var autoTranslatePhase: AnnotateAutoTranslatePhase = .idle
   /// Overlay blocks while a run is in flight (not annotations until committed).

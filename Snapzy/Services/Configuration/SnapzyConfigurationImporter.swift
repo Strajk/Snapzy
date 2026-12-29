@@ -788,6 +788,9 @@ enum SnapzyConfigurationImporter {
     collectBool(&reader, "annotate", "auto_expand_canvas", mutations: &mutations) {
       defaults.set($0, forKey: PreferencesKeys.annotateAutoExpandCanvasEnabled)
     }
+    collectBool(&reader, "annotate", "alignment_guides", mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.annotateAlignmentGuidesEnabled)
+    }
     collectBool(&reader, "annotate", "crop_snap_to_edges", mutations: &mutations) {
       defaults.set($0, forKey: PreferencesKeys.annotateCropSnapToEdgesEnabled)
     }

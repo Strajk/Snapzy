@@ -21,6 +21,8 @@ struct AnnotateSettingsView: View {
   private var annotateQuickPropertiesSyncEnabled = true
   @AppStorage(PreferencesKeys.annotateCombineSaveAsEdit)
   private var annotateCombineSaveAsEdit = true
+  @AppStorage(PreferencesKeys.annotateAlignmentGuidesEnabled)
+  private var annotateAlignmentGuidesEnabled = true
   @AppStorage(PreferencesKeys.annotateCropSnapToEdgesEnabled)
   private var annotateCropSnapToEdgesEnabled = true
   @AppStorage(PreferencesKeys.annotateAutoExpandCanvasEnabled)
@@ -78,6 +80,14 @@ struct AnnotateSettingsView: View {
           description: L10n.AnnotateUI.autoExpandCanvasDescription
         ) {
           Toggle("", isOn: $annotateAutoExpandCanvasEnabled)
+            .labelsHidden()
+        }
+
+        SettingRow(
+          title: L10n.AnnotateAlign.guides,
+          description: L10n.AnnotateAlign.guidesDescription
+        ) {
+          Toggle("", isOn: $annotateAlignmentGuidesEnabled)
             .labelsHidden()
         }
 
