@@ -128,6 +128,7 @@ enum SnapzyConfigurationDefaultDocument {
     writer.value("include_snapzy", false)
     writer.value("show_cursor", true)
     writer.value("studio_mode", false)
+    writer.value("countdown_seconds", RecordingCountdownOption.off.seconds)
     writer.value("highlight_clicks", false)
     writer.value("show_keystrokes", false)
     writer.value("video_editor_zoom_transition_duration", 0.4)

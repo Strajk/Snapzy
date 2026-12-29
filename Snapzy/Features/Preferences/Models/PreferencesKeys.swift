@@ -202,6 +202,8 @@ enum PreferencesKeys {
   static let recordingShowCursor = "recording.showCursor"
   /// Studio recording: cursor captured as editable data, flattened after stop. Default false.
   static let recordingStudioMode = "recording.studioMode"
+  /// Countdown between Record and the recording: 0 (off, default), 3, 5 or 10 seconds.
+  static let recordingCountdownSeconds = "recording.countdownSeconds"
   static let recordingDimNonSelectedArea = "recording.dimNonSelectedArea"
   static let recordingShowAreaBorder = "recording.showAreaBorder"
   static let recordingHighlightClicks = "recording.highlightClicks"

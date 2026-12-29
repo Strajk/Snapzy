@@ -64,8 +64,10 @@ struct ToolbarOptionsMenu: View {
 
 // MARK: - Popover Content
 
-private struct ToolbarOptionsPopoverContent: View {
+struct ToolbarOptionsPopoverContent: View {
   @ObservedObject var state: RecordingToolbarState
+  @AppStorage(PreferencesKeys.recordingCountdownSeconds)
+  private var countdownSeconds = RecordingCountdownOption.off.seconds
 
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
@@ -118,6 +120,22 @@ private struct ToolbarOptionsPopoverContent: View {
             ) {
               state.selectedQuality = quality
             }
+          }
+        }
+      }
+
+      // Countdown Section
+      SettingsSection(title: L10n.RecordingCountdown.section, icon: "timer") {
+        HStack(spacing: 6) {
+          ForEach(RecordingCountdownOption.allCases) { option in
+            OptionPill(
+              title: option.shortName,
+              isSelected: countdownSeconds == option.seconds
+            ) {
+              countdownSeconds = option.seconds
+            }
+            .accessibilityLabel(option.displayName)
+            .accessibilityAddTraits(countdownSeconds == option.seconds ? .isSelected : [])
           }
         }
       }
