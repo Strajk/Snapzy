@@ -30,12 +30,16 @@ enum CLIAuthorizationPromptResult: Equatable {
 
 @MainActor
 protocol CLIAuthorizationPrompting {
-  func ask(_ caller: CLICallerIdentity, command: String) -> CLIAuthorizationPromptResult
+  func ask(_ caller: CLICallerIdentity, scope: CLIAccessScope, command: String) -> CLIAuthorizationPromptResult
 }
 
 @MainActor
 final class CLIAuthorizationCoordinator {
-  static let shared = CLIAuthorizationCoordinator(store: .shared, prompter: CLIAuthorizationPromptController())
+  static let shared = CLIAuthorizationCoordinator(
+    store: .shared,
+    historyStore: .history,
+    prompter: CLIAuthorizationPromptController()
+  )
 
   /// Answered before authorization so `snapzy doctor` can explain what is missing.
   /// Agent methods carry their own one-run session token (AgentBridge) instead.
@@ -47,14 +51,21 @@ final class CLIAuthorizationCoordinator {
   ]
 
   private let store: CLIAuthorizationStore
+  private let historyStore: CLIAuthorizationStore
   private let prompter: CLIAuthorizationPrompting
-  private var promptsByCaller: [String: Task<CLIAuthorizationPromptResult, Never>] = [:]
+  /// Keyed by caller and scope: a prompt about capturing never answers one about History.
+  private var promptsByCaller: [PromptKey: Task<CLIAuthorizationPromptResult, Never>] = [:]
   private var lastPrompt: Task<CLIAuthorizationPromptResult, Never>?
+  private struct PromptKey: Hashable {
+    let caller: String
+    let scope: CLIAccessScope
+  }
+
   /// Requests still waiting on each caller's prompt. A queued prompt whose
   /// requests all went away (CLI killed, timed out) is never shown.
-  private var waiters: [String: [Waiter]] = [:]
+  private var waiters: [PromptKey: [Waiter]] = [:]
 
-  /// Distinct apps that may wait for a prompt at once; more are refused so a
+  /// Prompts (one per app and scope) that may wait at once; more are refused so a
   /// script cannot queue prompts until the user gives in.
   static let maxPendingPrompts = 3
 
@@ -67,8 +78,9 @@ final class CLIAuthorizationCoordinator {
     deinit {}
   }
 
-  init(store: CLIAuthorizationStore, prompter: CLIAuthorizationPrompting) {
+  init(store: CLIAuthorizationStore, historyStore: CLIAuthorizationStore, prompter: CLIAuthorizationPrompting) {
     self.store = store
+    self.historyStore = historyStore
     self.prompter = prompter
   }
 
@@ -84,17 +96,20 @@ final class CLIAuthorizationCoordinator {
     }
     if allowedForConnection { return .allowed }
 
-    switch store.decision(for: caller.key) {
+    let scope = CLIAccessScope(method: method)
+    switch decision(for: caller, scope: scope) {
     case .allow:
-      store.touch(caller.key)
+      store(for: scope).touch(caller.key)
       return .allowed
     case .deny:
-      return .denied(Self.deniedError(caller))
+      return .denied(Self.deniedError(caller, scope: scope))
     case nil:
       break
     }
 
-    guard promptsByCaller[caller.key] != nil || promptsByCaller.count < Self.maxPendingPrompts else {
+    guard promptsByCaller[PromptKey(caller: caller.key, scope: scope)] != nil
+      || promptsByCaller.count < Self.maxPendingPrompts
+    else {
       return .denied(CLIError(
         .notAuthorized,
         "Too many apps are waiting for approval in Snapzy",
@@ -102,13 +117,13 @@ final class CLIAuthorizationCoordinator {
       ))
     }
 
-    switch await prompt(caller, command: Self.commandName(for: method)) {
+    switch await prompt(caller, scope: scope, command: Self.commandName(for: method)) {
     case .alwaysAllow:
       return .allowed
     case .allowOnce:
       return .allowedForConnection
     case .deny:
-      return .denied(Self.deniedError(caller))
+      return .denied(Self.deniedError(caller, scope: scope))
     case .timedOut:
       return .denied(CLIError(
         .notAuthorized,
@@ -118,17 +133,34 @@ final class CLIAuthorizationCoordinator {
     }
   }
 
-  func authorizationStatus(for caller: CLICallerIdentity?, allowedForConnection: Bool) -> CLIStatus.Authorization {
+  func authorizationStatus(
+    for caller: CLICallerIdentity?,
+    scope: CLIAccessScope = .capture,
+    allowedForConnection: Bool
+  ) -> CLIStatus.Authorization {
     if allowedForConnection { return .allowed }
-    switch caller.flatMap({ store.decision(for: $0.key) }) {
+    switch caller.flatMap({ decision(for: $0, scope: scope) }) {
     case .allow: return .allowed
     case .deny: return .denied
     case nil: return .undetermined
     }
   }
 
-  private func prompt(_ caller: CLICallerIdentity, command: String) async -> CLIAuthorizationPromptResult {
-    let key = caller.key
+  private func store(for scope: CLIAccessScope) -> CLIAuthorizationStore {
+    scope == .history ? historyStore : store
+  }
+
+  /// Allowing one scope never allows the other, but an app refused for capturing is refused
+  /// for History too: "Don't Allow" said it may not use Snapzy, so it gets no second prompt.
+  private func decision(for caller: CLICallerIdentity, scope: CLIAccessScope) -> CLIApprovedCaller.Decision? {
+    let capture = store.decision(for: caller.key)
+    guard scope == .history, capture != .deny else { return capture }
+    return historyStore.decision(for: caller.key)
+  }
+
+  private func prompt(_ caller: CLICallerIdentity, scope: CLIAccessScope,
+                      command: String) async -> CLIAuthorizationPromptResult {
+    let key = PromptKey(caller: caller.key, scope: scope)
     let waiter = Waiter()
     waiters[key, default: []].append(waiter)
     defer {
@@ -147,7 +179,10 @@ final class CLIAuthorizationCoordinator {
         guard let self, waiters[key]?.contains(where: { !$0.isCancelled }) == true else {
           return .timedOut
         }
-        let result = prompter.ask(caller, command: command)
+        // Refused for capturing while this prompt was queued behind that one.
+        if decision(for: caller, scope: scope) == .deny { return .deny }
+        let store = self.store(for: scope)
+        let result = prompter.ask(caller, scope: scope, command: command)
         // Recorded before the pending prompt is cleared, so a request arriving
         // in between finds the decision instead of opening a second prompt.
         switch result {
@@ -175,10 +210,12 @@ final class CLIAuthorizationCoordinator {
     return known.rawValue.replacingOccurrences(of: ".", with: " ")
   }
 
-  private static func deniedError(_ caller: CLICallerIdentity) -> CLIError {
+  private static func deniedError(_ caller: CLICallerIdentity, scope: CLIAccessScope) -> CLIError {
     CLIError(
       .notAuthorized,
-      "\(caller.displayName) is not allowed to use Snapzy from the command line",
+      scope == .history
+        ? "\(caller.displayName) is not allowed to read Snapzy's History"
+        : "\(caller.displayName) is not allowed to use Snapzy from the command line",
       hint: "Remove it from Snapzy → Settings → Command Line → Allowed apps, then retry"
     )
   }
@@ -190,7 +227,7 @@ nonisolated struct CLIAuthorizer: CLIAuthorizing {
     await CLIAuthorizationCoordinator.shared.authorize(
       caller: context.caller,
       method: method,
-      allowedForConnection: context.isAllowedForConnection
+      allowedForConnection: context.scopesAllowedForConnection.contains(CLIAccessScope(method: method))
     )
   }
 }

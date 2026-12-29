@@ -11,13 +11,13 @@ import SnapzyCLIProtocol
 
 extension CLIStatus: HumanReadable {
   public var humanDescription: String {
-    [
+    ([
       "Snapzy \(appVersion)",
       "Command line access: \(cliEnabled ? "enabled" : "disabled")",
       "Onboarding: \(onboardingCompleted ? "completed" : "not completed")",
       "Screen Recording: \(screenRecordingPermission.rawValue)",
       "This app: \(authorization.rawValue)",
-    ].joined(separator: "\n")
+    ] + (historyAuthorization.map { ["This app, reading History: \($0.rawValue)"] } ?? [])).joined(separator: "\n")
   }
 }
 

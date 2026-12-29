@@ -152,67 +152,67 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apps, die den Befehl snapzy verwenden wollten"
+            "value": "Apps, die den Befehl snapzy verwenden wollten. Aufnehmen und Lesen des Verlaufs werden getrennt erlaubt."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apps that asked to use the snapzy command"
+            "value": "Apps that asked to use the snapzy command. Capturing and reading History are allowed separately."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apps que pidieron usar el comando snapzy"
+            "value": "Apps que pidieron usar el comando snapzy. Capturar y leer el Historial se permiten por separado."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apps ayant demandé à utiliser la commande snapzy"
+            "value": "Apps ayant demandé à utiliser la commande snapzy. La capture et la lecture de l’Historique s’autorisent séparément."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "אפליקציות שביקשו להשתמש בפקודה snapzy"
+            "value": "אפליקציות שביקשו להשתמש בפקודה snapzy. צילום וקריאת ההיסטוריה מאושרים בנפרד."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "snapzy コマンドの使用を求めたアプリ"
+            "value": "snapzy コマンドの使用を求めたアプリ。キャプチャと履歴の読み取りは別々に許可します。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "snapzy 명령 사용을 요청한 앱"
+            "value": "snapzy 명령 사용을 요청한 앱. 캡처와 기록 읽기는 따로 허용합니다."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Приложения, запрашивавшие команду snapzy"
+            "value": "Приложения, запрашивавшие команду snapzy. Съёмка и чтение Истории разрешаются отдельно."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Các ứng dụng đã xin dùng lệnh snapzy"
+            "value": "Các ứng dụng đã xin dùng lệnh snapzy. Quyền chụp và quyền đọc Lịch sử được cấp riêng."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请求使用 snapzy 命令的应用"
+            "value": "请求使用 snapzy 命令的应用。截图和读取历史记录需分别允许。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "要求使用 snapzy 指令的 App"
+            "value": "要求使用 snapzy 指令的 App。擷取和讀取歷史紀錄需分別允許。"
           }
         }
       }
@@ -357,6 +357,150 @@
           "stringUnit": {
             "state": "translated",
             "value": "允許的 App"
+          }
+        }
+      }
+    },
+    "command-line.capture-allowed": {
+      "comment": "Status in the allowed apps list: this app may capture the screen",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufnahme erlaubt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capture allowed"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Captura permitida"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capture autorisée"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "צילום מורשה"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キャプチャ許可"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "캡처 허용됨"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Съёмка разрешена"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Được phép chụp"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许截图"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允許擷取"
+          }
+        }
+      }
+    },
+    "command-line.capture-denied": {
+      "comment": "Status in the allowed apps list: this app may not capture the screen",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufnahme abgelehnt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capture denied"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Captura denegada"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capture refusée"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "צילום נדחה"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キャプチャ拒否"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "캡처 거부됨"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Съёмка запрещена"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bị từ chối chụp"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拒绝截图"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拒絕擷取"
           }
         }
       }
@@ -1005,6 +1149,294 @@
           "stringUnit": {
             "state": "translated",
             "value": "允許 App 和 AI 代理使用 snapzy 指令截圖，並選擇誰可以使用。"
+          }
+        }
+      }
+    },
+    "command-line.history-allowed": {
+      "comment": "Status in the allowed apps list: this app may read Snapzy's capture History",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verlauf erlaubt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History allowed"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Historial permitido"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Historique autorisé"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "היסטוריה מורשית"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "履歴許可"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기록 허용됨"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "История разрешена"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Được phép xem Lịch sử"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许读取历史记录"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允許讀取歷史紀錄"
+          }
+        }
+      }
+    },
+    "command-line.history-denied": {
+      "comment": "Status in the allowed apps list: this app may not read Snapzy's capture History",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verlauf abgelehnt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History denied"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Historial denegado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Historique refusé"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "היסטוריה נדחתה"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "履歴拒否"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기록 거부됨"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "История запрещена"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bị từ chối xem Lịch sử"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拒绝读取历史记录"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拒絕讀取歷史紀錄"
+          }
+        }
+      }
+    },
+    "command-line.history-prompt-message": {
+      "comment": "Body of the alert asking whether an app may read the capture History; keep snapzy history verbatim",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sie hat „snapzy history“ ausgeführt. Wenn du es erlaubst, können diese App und alles, was sie startet, die Screenshots, Videos und GIFs in deinem Verlauf auflisten, auch früher aufgenommene, und ihre Dateien finden. Das ist unabhängig von der Erlaubnis, deinen Bildschirm aufzunehmen. Du kannst das später unter Einstellungen → Befehlszeile ändern."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It ran “snapzy history”. If you allow it, this app and anything it runs can list the screenshots, videos and GIFs in your History, including ones you took earlier, and find their files. This is separate from permission to capture your screen. You can change this later in Settings → Command Line."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejecutó “snapzy history”. Si lo permites, esta app y todo lo que ejecute podrá ver la lista de capturas de pantalla, vídeos y GIF de tu Historial, incluidos los que hiciste antes, y encontrar sus archivos. Es independiente del permiso para capturar tu pantalla. Puedes cambiarlo más tarde en Ajustes → Línea de comandos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elle a exécuté « snapzy history ». Si vous l’autorisez, cette app et tout ce qu’elle lance pourront lister les captures d’écran, vidéos et GIF de votre Historique, y compris les plus anciens, et trouver leurs fichiers. Cette autorisation est distincte de celle de capturer votre écran. Vous pourrez modifier ce choix plus tard dans Réglages → Ligne de commande."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "היא הריצה את ״snapzy history״. אם תאשר, האפליקציה הזו וכל מה שהיא מריצה יוכלו לראות את רשימת צילומי המסך, הסרטונים וה-GIF בהיסטוריה שלך, כולל כאלה שצולמו בעבר, ולמצוא את הקבצים שלהם. ההרשאה הזו נפרדת מההרשאה לצלם את המסך שלך. אפשר לשנות זאת בהמשך בהגדרות ← שורת פקודה."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「snapzy history」が実行されました。許可すると、このアプリとそこから実行されるものはすべて、以前に撮ったものも含めて履歴のスクリーンショット、ビデオ、GIF を一覧表示し、そのファイルを見つけられます。これは画面をキャプチャする許可とは別です。あとで「設定 → コマンドライン」で変更できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“snapzy history” 명령을 실행했습니다. 허용하면 이 앱과 이 앱이 실행하는 모든 항목이 이전에 찍은 것을 포함해 기록에 있는 스크린샷, 비디오, GIF의 목록을 보고 해당 파일을 찾을 수 있습니다. 이는 화면 캡처 권한과 별개입니다. 나중에 설정 → 명령줄에서 변경할 수 있습니다."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оно запустило «snapzy history». Если разрешить, это приложение и всё, что оно запускает, смогут видеть список снимков, видео и GIF в вашей Истории, включая сделанные раньше, и находить их файлы. Это не связано с разрешением снимать ваш экран. Изменить это можно позже в Настройках → Командная строка."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ứng dụng này đã chạy “snapzy history”. Nếu cho phép, ứng dụng này và mọi thứ nó chạy có thể liệt kê ảnh chụp màn hình, video và GIF trong Lịch sử của bạn, kể cả những mục đã chụp trước đây, và tìm tệp của chúng. Quyền này tách biệt với quyền chụp màn hình. Bạn có thể thay đổi sau trong Cài đặt → Dòng lệnh."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它运行了“snapzy history”。如果允许，此应用及其运行的任何程序都可以列出你历史记录中的截图、视频和 GIF（包括以前拍摄的），并找到对应的文件。这与截取屏幕的权限相互独立。你可以稍后在“设置 → 命令行”中更改。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它執行了「snapzy history」。若允許，此 App 及其執行的任何程式都能列出你歷史紀錄中的截圖、影片和 GIF（包括以前擷取的），並找到對應的檔案。這與擷取螢幕的權限互相獨立。你可以稍後在「設定 → 命令列」中更改。"
+          }
+        }
+      }
+    },
+    "command-line.history-prompt-title": {
+      "comment": "Title of the alert asking whether an app may read the capture History; %@ is the app name",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ möchte deine früheren Aufnahmen in Snapzy sehen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” wants to see your past captures in Snapzy"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” quiere ver tus capturas anteriores en Snapzy"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ » veut voir vos captures passées dans Snapzy"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "״%@״ מבקשת לראות את הצילומים הקודמים שלך ב-Snapzy"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」が Snapzy の過去のキャプチャを見ようとしています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”이(가) Snapzy의 이전 캡처를 보려고 합니다"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» хочет видеть ваши прошлые снимки в Snapzy"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” muốn xem các ảnh chụp trước đây của bạn trong Snapzy"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”想查看你在 Snapzy 中的过往截图"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」想查看你在 Snapzy 中過去的擷取內容"
           }
         }
       }
@@ -1797,150 +2229,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "移除"
-          }
-        }
-      }
-    },
-    "command-line.status-allowed": {
-      "comment": "Status of an app in the allowed apps list",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Erlaubt"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Allowed"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Permitida"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Autorisée"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "מורשית"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "許可"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "허용됨"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Разрешено"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Được phép"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已允许"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已允許"
-          }
-        }
-      }
-    },
-    "command-line.status-denied": {
-      "comment": "Status of an app in the allowed apps list",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abgelehnt"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Denied"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Denegada"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Refusée"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "נדחתה"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "拒否"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "거부됨"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Запрещено"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bị từ chối"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已拒绝"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已拒絕"
           }
         }
       }

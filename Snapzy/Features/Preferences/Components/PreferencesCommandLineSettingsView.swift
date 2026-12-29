@@ -12,6 +12,7 @@ import SwiftUI
 struct CommandLineSettingsView: View {
   @AppStorage(PreferencesKeys.cliEnabled) private var cliEnabled = true
   @ObservedObject private var store = CLIAuthorizationStore.shared
+  @ObservedObject private var historyStore = CLIAuthorizationStore.history
   @State private var toolState = CLIToolInstaller.currentState()
   @State private var isUpdatingTool = false
 
@@ -23,7 +24,7 @@ struct CommandLineSettingsView: View {
       }
 
       Section {
-        if store.callers.isEmpty {
+        if allowedApps.isEmpty {
           Text(L10n.CommandLine.allowedAppsEmpty)
             .font(.callout)
             .foregroundColor(.secondary)
@@ -31,9 +32,10 @@ struct CommandLineSettingsView: View {
             .padding(.vertical, 8)
         }
 
-        ForEach(store.callers) { caller in
-          CommandLineAllowedAppRow(caller: caller) {
-            store.revoke(key: caller.key)
+        ForEach(allowedApps) { app in
+          CommandLineAllowedAppRow(app: app) {
+            store.revoke(key: app.id)
+            historyStore.revoke(key: app.id)
           }
         }
       } header: {
@@ -41,8 +43,11 @@ struct CommandLineSettingsView: View {
           title: L10n.CommandLine.allowedAppsTitle,
           description: L10n.CommandLine.allowedAppsDescription
         ) {
-          if !store.callers.isEmpty {
-            Button(L10n.CommandLine.removeAllButton) { store.revokeAll() }
+          if !allowedApps.isEmpty {
+            Button(L10n.CommandLine.removeAllButton) {
+              store.revokeAll()
+              historyStore.revokeAll()
+            }
               .buttonStyle(.borderless)
               .font(.caption)
           }
@@ -73,6 +78,10 @@ struct CommandLineSettingsView: View {
       }
     }
     .onAppear { toolState = CLIToolInstaller.currentState() }
+  }
+
+  private var allowedApps: [CLIAllowedApp] {
+    CLIAllowedApp.merge(capture: store.callers, history: historyStore.callers)
   }
 
   private var isToolInstalled: Bool {
@@ -273,21 +282,20 @@ private struct CommandLineSectionHeader<Accessory: View>: View {
 }
 
 private struct CommandLineAllowedAppRow: View {
-  let caller: CLIApprovedCaller
+  let app: CLIAllowedApp
   let onRemove: () -> Void
 
   var body: some View {
     HStack(spacing: 12) {
-      Image(nsImage: NSWorkspace.shared.icon(forFile: caller.path))
+      Image(nsImage: NSWorkspace.shared.icon(forFile: app.caller.path))
         .resizable()
         .frame(width: 28, height: 28)
 
       VStack(alignment: .leading, spacing: 2) {
-        Text(verbatim: caller.displayName)
+        Text(verbatim: app.caller.displayName)
           .fontWeight(.medium)
-        Text(verbatim: subtitle)
+        subtitle
           .font(.caption)
-          .foregroundColor(caller.decision == .allow ? .secondary : .red)
           .lineLimit(1)
           .truncationMode(.middle)
       }
@@ -296,11 +304,36 @@ private struct CommandLineAllowedAppRow: View {
 
       Button(L10n.CommandLine.removeAppButton, action: onRemove)
     }
-    .help(caller.path)
+    .help(app.caller.path)
   }
 
-  private var subtitle: String {
-    let status = caller.decision == .allow ? L10n.CommandLine.statusAllowed : L10n.CommandLine.statusDenied
-    return [status, caller.bundleID].compactMap { $0 }.joined(separator: " · ")
+  /// `Capture allowed · History denied · com.example.app`, refusals in red.
+  private var subtitle: Text {
+    var parts: [Text] = []
+    if let decision = app.captureDecision {
+      parts.append(status(
+        decision,
+        allowed: L10n.CommandLine.captureAllowed,
+        denied: L10n.CommandLine.captureDenied
+      ))
+    }
+    if let decision = app.historyDecision {
+      parts.append(status(
+        decision,
+        allowed: L10n.CommandLine.historyAllowed,
+        denied: L10n.CommandLine.historyDenied
+      ))
+    }
+    if let bundleID = app.caller.bundleID {
+      parts.append(Text(verbatim: bundleID).foregroundColor(.secondary))
+    }
+    let separator = Text(verbatim: " · ").foregroundColor(.secondary)
+    return parts.dropFirst().reduce(parts.first ?? Text(verbatim: "")) { $0 + separator + $1 }
+  }
+
+  private func status(_ decision: CLIApprovedCaller.Decision, allowed: String, denied: String) -> Text {
+    decision == .allow
+      ? Text(verbatim: allowed).foregroundColor(.secondary)
+      : Text(verbatim: denied).foregroundColor(.red)
   }
 }

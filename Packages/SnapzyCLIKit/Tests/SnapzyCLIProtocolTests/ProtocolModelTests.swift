@@ -22,9 +22,11 @@ final class ProtocolModelTests: XCTestCase {
   }
 
   func testProtocolVersion_currentServesAutomations() {
-    XCTAssertEqual(ProtocolVersion.current, ProtocolVersion(major: 1, minor: 1))
+    XCTAssertEqual(ProtocolVersion.current, ProtocolVersion(major: 1, minor: 2))
     XCTAssertGreaterThanOrEqual(ProtocolVersion.current, .automations)
     XCTAssertLessThan(ProtocolVersion(major: 1, minor: 0), .automations)
+    XCTAssertGreaterThanOrEqual(ProtocolVersion.current, .history)
+    XCTAssertLessThan(ProtocolVersion.automations, .history)
   }
 
   func testProtocolVersion_rejectsMalformedJSON() {

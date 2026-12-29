@@ -33,7 +33,7 @@ The Xcode project uses file-system-synchronized groups, so new Swift files under
 Example: a new `list.foo` method.
 
 1. **Protocol** — add the case to `CLIMethod` (and its row in the header table), params struct next to it if any, result model in `Models/`. Use `CLIEmpty` for no params. Keep models `Codable, Sendable, Equatable`.
-2. **App handler** — a `nonisolated struct … : CLIRequestHandling` in `Snapzy/Services/CommandLine/Handlers/`, then `router.register(.listFoo, …)` in `CLIServer`. Throw `CLIError` for expected failures; any other error becomes `internal`. Capture logic belongs in `HeadlessCaptureService`, not in handlers. Add the method to `CLIAuthorizationCoordinator.exemptMethods` only if it reveals nothing about the screen (today: `hello`, `system.status`).
+2. **App handler** — a `nonisolated struct … : CLIRequestHandling` in `Snapzy/Services/CommandLine/Handlers/`, then `router.register(.listFoo, …)` in `CLIServer`. Throw `CLIError` for expected failures; any other error becomes `internal`. Capture logic belongs in `HeadlessCaptureService`, not in handlers. Add the method to `CLIAuthorizationCoordinator.exemptMethods` only if it reveals nothing about the screen (today: `hello`, `system.status`). A method that reveals something the capture prompt does not mention needs its own `CLIAccessScope`, as `history.list` has.
 3. **CLI command** — an `AsyncParsableCommand` in `SnapzyCLICore/Commands/`, include `@OptionGroup var global: GlobalOptions`, run through `CommandRunner.run(global) { client, renderer in … }`, register it in the parent's `subcommands`. Add human-readable rendering in `Output/HumanReadable+Models.swift`.
 4. **Docs** — `docs/CLI.md` command table, options, wire protocol methods list.
 5. **Tests** — see below.
@@ -50,7 +50,7 @@ Agents depend on these, so treat them as API:
 - Coordinates: global points, top-left origin of the main display (`CLICoordinateSpace`).
 - Headless captures and recordings never open Quick Access, touch the clipboard, add history, apply presets, play sounds, or prompt for permission.
 - Socket path per bundle ID; Debug (`com.trongduong.snapzy.debug`) and release never share a socket or a PATH name (`snapzy-debug` vs `snapzy`).
-- Approval decisions live in `UserDefaults` key `cliApprovedCallers` and are never exported to `config.toml`.
+- Approval decisions live in `UserDefaults` keys `cliApprovedCallers` (capturing) and `cliHistoryApprovedCallers` (`history.*`) and are never exported to `config.toml`.
 
 ## Testing and running
 
@@ -62,7 +62,7 @@ swift test --package-path Packages/SnapzyCLIKit
 ./scripts/run-tests.sh -only-testing:SnapzyTests/CLIRequestRouterTests
 ```
 
-Package tests: `CommandParsingTests`, `RecordCommandTests`, `OutputTests`, `DoctorTests`, `CLIClientSocketTests`, `AppDiscoveryTests`, plus protocol `EnvelopeContractTests`, `FrameTests`, `ProtocolModelTests`. App tests live in `SnapzyTests/Services/CommandLine/` and `SnapzyTests/Services/Capture/HeadlessCapture/`.
+Package tests: `CommandParsingTests`, `RecordCommandTests`, `HistoryCommandTests`, `OutputTests`, `DoctorTests`, `CLIClientSocketTests`, `AppDiscoveryTests`, plus protocol `EnvelopeContractTests`, `FrameTests`, `ProtocolModelTests`. App tests live in `SnapzyTests/Services/CommandLine/` and `SnapzyTests/Services/Capture/HeadlessCapture/`.
 
 End to end against a Debug build:
 

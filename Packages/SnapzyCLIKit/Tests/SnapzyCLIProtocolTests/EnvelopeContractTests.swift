@@ -30,7 +30,7 @@ final class EnvelopeContractTests: XCTestCase {
 
     XCTAssertEqual(
       try json(request),
-      #"{"id":1,"method":"hello","params":{"cliVersion":"2.1.0","pid":42,"protocolVersion":"1.1"}}"#
+      #"{"id":1,"method":"hello","params":{"cliVersion":"2.1.0","pid":42,"protocolVersion":"1.2"}}"#
     )
   }
 
@@ -253,6 +253,32 @@ final class EnvelopeContractTests: XCTestCase {
     )
   }
 
+  func testHistoryListContract() throws {
+    XCTAssertEqual(
+      try json(CLIRequestEnvelope(
+        id: 3,
+        method: .historyList,
+        params: HistoryListParams(type: .gif, limit: 5, since: 1000, match: "a", includeMissing: true)
+      )),
+      #"{"id":3,"method":"history.list","params":{"includeMissing":true,"limit":5,"match":"a","since":1000,"type":"gif"}}"#
+    )
+    // Every field a caller can ever see. Adding one needs a privacy decision (SECURITY.md).
+    XCTAssertEqual(
+      try json(CLIHistoryList(captures: [CLIHistoryItem(
+        path: "/tmp/a.mov", type: "video", capturedAt: "2026-11-23T09:15:00Z",
+        width: 2, height: 1, durationSeconds: 1.5, bytes: 9, missing: false
+      )])),
+      #"{"captures":[{"bytes":9,"capturedAt":"2026-11-23T09:15:00Z","durationSeconds":1.5,"height":1,"#
+        + #""missing":false,"path":"/tmp/a.mov","type":"video","width":2}]}"#
+    )
+  }
+
+  func testStatusHistoryAuthorizationIsOptional() throws {
+    let old = #"{"appVersion":"2.3.0","authorization":"allowed","cliEnabled":true,"#
+      + #""onboardingCompleted":true,"screenRecordingPermission":"granted"}"#
+    XCTAssertNil(try CLIJSON.makeDecoder().decode(CLIStatus.self, from: Data(old.utf8)).historyAuthorization)
+  }
+
   func testMethodNamesAreStable() {
     XCTAssertEqual(
       CLIMethod.allCases.map(\.rawValue),
@@ -261,6 +287,7 @@ final class EnvelopeContractTests: XCTestCase {
         "capture.screen", "capture.window", "capture.area",
         "record.screen", "record.window", "record.area", "record.stop", "record.status",
         "automation.list", "automation.run",
+        "history.list",
         "agent.tools", "agent.call",
       ]
     )

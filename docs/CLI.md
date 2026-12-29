@@ -1,6 +1,6 @@
 # snapzy Command Line Tool
 
-`snapzy` lets AI agents, scripts, and terminals capture or record a display, a window, or an area through Snapzy — no overlay, no clicks — and get back a file path, JSON metadata, and an exit code. It can also run the user's [automations](#automations) (capture → copy / upload → link) and wait for the result. It ships inside the app at `Snapzy.app/Contents/Helpers/snapzy`.
+`snapzy` lets AI agents, scripts, and terminals capture or record a display, a window, or an area through Snapzy — no overlay, no clicks — and get back a file path, JSON metadata, and an exit code. It can also find [captures the user already took](#history) and run the user's [automations](#automations) (capture → copy / upload → link) and wait for the result. It ships inside the app at `Snapzy.app/Contents/Helpers/snapzy`.
 
 Current as of HEAD (`v2.3.2`, build 255.2, macOS 13.0+ deployment target).
 
@@ -19,6 +19,7 @@ flowchart LR
     R --> S["ScreenRecordingManager"]
     S --> H
     E --> AU["AutomationLauncher (automation.run)"]
+    E --> HI["CLIHistorySource (history.list) → snapzy.db, read only"]
     B -->|"moves file to --output"| I["caller's path"]
 ```
 
@@ -68,6 +69,8 @@ Sparkle replaces the whole bundle at the same path, so the helper updates with t
 | `snapzy record status` | The `snapzy` recording in progress, if any. Never starts or stops anything |
 | `snapzy automation list` | Every automation with its id, source, enabled steps and whether the command line may run it; runnable ones first — see [Automations](#automations) |
 | `snapzy automation run ID\|NAME [--file PATH]…` | Runs an automation like its shortcut would and waits for the result (link, files). With `--file` the capture is skipped and the steps run on those files |
+| `snapzy history latest [-n N] [--path]` | The newest capture already in Snapzy's History (or the N newest) — see [History](#history). Needs its own approval |
+| `snapzy history list` | Recent captures in History, newest first. Same filters as `latest` |
 | `snapzy measure image PATH (--at x,y \| --box x,y,w,h)…` | Measures an image file **in the CLI process**: no app, no approval, no Screen Recording permission |
 | `snapzy measure screen [--display main\|ID] (--at … \| --box …)…` | Captures one display, then measures it locally |
 | `snapzy measure window --id ID \| --app NAME … \| --active (--at … \| --box …)…` | Captures one window without its shadow, then measures it |
@@ -104,6 +107,12 @@ App matching (`--app`): exact bundle ID, else exact name, else name prefix — c
 | `--duration S` | record | Stop after S seconds |
 | `--detach` | record | Return once recording starts (prints the recording); stop it later with `snapzy record stop` |
 | `--file PATH` | automation run | Repeatable. An image, GIF or video to run the steps on instead of capturing. Resolved to an absolute path and checked to exist **before** contacting Snapzy (missing → `targetNotFound`, directory → `invalidArguments`). Never modified |
+| `-n, --limit N` | history | 1–500. Default 1 for `latest`, 20 for `list` |
+| `--type screenshot\|video\|gif` | history | Only this kind |
+| `--since WHEN` | history | An age (`45s`, `10m`, `2h`, `3d`, `1w`) or an ISO 8601 date (`2026-11-23`, `2026-11-23T09:15`, `…Z`, `…+01:00`), inclusive. Without a zone it is local time |
+| `--match TEXT` | history | Only file names (not folders) containing TEXT; ignores case and accents, no wildcards |
+| `--all` | history | Also captures whose file is gone, marked `missing`. Left out by default |
+| `--path` | history latest | Print only the bare path, one per line, whatever stdout is. Not with `--json` |
 | `--json` | all | JSON even on a terminal (pretty-printed there) |
 | `--timeout S` | all | Per-request timeout, default 30 (`automation run`: 300, since an area selection waits for the user) |
 | `--launch-timeout S` | all | Wait for Snapzy to start, default 15 |
@@ -204,6 +213,34 @@ link=$(snapzy automation run "Cloud Share" --file ./build/screenshot.png --json 
 | Screen Recording missing | `permissionDenied` (3) |
 | external invocation off for this automation | `notAuthorized` (7) |
 
+### History
+
+`snapzy history` finds captures the user took with Snapzy itself, so an agent asked to "look at the screenshot I just took" does not need a pasted path. The app reads the database; the CLI never opens it.
+
+```bash
+open "$(snapzy history latest --path)"
+snapzy history list --type video --since 2d --match demo
+```
+
+```json
+{"captures":[{"bytes":340112,"capturedAt":"2026-11-23T09:15:00Z","height":982,"missing":false,
+ "path":"/Users/me/Desktop/Snapzy 2026-11-23 at 10.15.00.png","type":"screenshot","width":1512}]}
+```
+
+- **Fields.** Path, type, date (UTC), pixel size, `durationSeconds` (videos and GIFs), size, and `missing`. Nothing else leaves the app: no record ids, thumbnails, linked projects or source app. `width`, `height` and `durationSeconds` are absent when Snapzy did not record them. `bytes` is the current file size, or the recorded one for a missing file.
+- **One shape.** `latest` and `list` both print `captures`, newest first. A file with several History rows (an automation ran on it) appears once.
+- **What is in it.** Whatever History shows: screenshots, recordings and GIFs, including ones still in Quick Access that were never saved elsewhere. Those can move when the user saves them, so read the file right away. Captures made with the `snapzy` command and clipboard-only captures are never in History.
+- **Missing** means no regular file at the recorded path: deleted, moved in Finder, or on a disk that is not connected.
+- **Approval** is separate from capturing — see [Approval](#approval). With command line access off, `history.*` is not served, even while `snapzy mcp` holds the socket in agent-only mode.
+
+| Situation | Result |
+| --- | --- |
+| Nothing matches | `latest`: `targetNotFound` (4). `list`: `{"captures":[]}`, exit 0 |
+| History turned off (Settings → History), even if older rows remain | `disabled` (5) |
+| Snapzy cannot read its database | `appUnavailable` (5), "Snapzy could not read its History" |
+| Snapzy speaks protocol 1.1 or older (or answers `unknownMethod`) | `unknownMethod` (5), "Update Snapzy to read its History" |
+| This app may not read History | `notAuthorized` (7) |
+
 ### Coordinates
 
 All frames and `--rect` use **global points with the origin at the top-left of the main display** (CoreGraphics/Accessibility convention). Displays left of or above the main one have negative x/y; `--rect -1440,0,800,600` works without `=`. A frame from `list windows` can be passed straight to `capture area`.
@@ -218,8 +255,8 @@ All frames and `--rect` use **global points with the origin at the top-left of t
 | 1 | `internal` | Unexpected failure (also unknown codes from a newer Snapzy); `automation run` whose step failed (`isError`) |
 | 2 | `invalidArguments` | Bad flags, partly off-screen area, existing `--output`, a recording `--output` that is not `.mov`/`.mp4`, a measure point outside the image, a file that is not an image |
 | 3 | `permissionDenied`, `onboardingIncomplete` | Screen Recording (or Microphone, for `--mic`) missing or not active yet; setup unfinished |
-| 4 | `targetNotFound` | No such display/window/app, area off screen, no file at the `measure image` or `--file` path, no `snapzy` recording to stop, or no such automation |
-| 5 | `appUnavailable`, `launchTimeout`, `disabled`, `busy`, `versionMismatch`, `unknownMethod` | Snapzy not reachable, command line access off, another capture or recording running, screen locked, version skew, automation turned off, Snapzy too old for `automation` |
+| 4 | `targetNotFound` | No such display/window/app, area off screen, no file at the `measure image` or `--file` path, no `snapzy` recording to stop, no such automation, or no matching capture for `history latest` |
+| 5 | `appUnavailable`, `launchTimeout`, `disabled`, `busy`, `versionMismatch`, `unknownMethod` | Snapzy not reachable, command line access off, another capture or recording running, screen locked, version skew, automation or History turned off, History unreadable, Snapzy too old for `automation` or `history` |
 | 6 | — | `automation run`: the capture was cancelled (`state: "cancelled"`) |
 | 7 | `notAuthorized` | This app was denied, not approved in time, or could not be identified; or the automation does not allow the command line |
 
@@ -236,8 +273,9 @@ The first request shows **Always Allow / Allow Once / Don't Allow**:
 - No button answers Return; Escape is Don't Allow.
 - The prompt times out after 25 s (before the CLI's default 30 s timeout) → exit 7.
 - Allow Once covers the rest of that connection only.
-- At most 3 different apps wait for a prompt at once; a closed connection's queued prompt is never shown.
-- Decisions are stored in `UserDefaults` (`cliApprovedCallers`), never exported to `config.toml`, and managed in Settings → Command Line → Allowed apps.
+- At most 3 prompts wait at once (one per app and kind of access); a closed connection's queued prompt is never shown.
+- **History is a separate decision** (`CLIAccessScope`). The capture prompt promises only screen capture, while History holds captures from before the approval, possibly private. So `history.*` has its own prompt ("… wants to see your past captures in Snapzy"), and an app already allowed to capture is asked again. Neither approval grants the other, also for Allow Once within one connection. An app refused for capturing is refused for History without a prompt; refusing only History leaves capturing alone. `snapzy status` reports it as `historyAuthorization`.
+- Decisions are stored in `UserDefaults` (`cliApprovedCallers` for capturing, `cliHistoryApprovedCallers` for History), never exported to `config.toml`, and managed in Settings → Command Line → Allowed apps.
 
 While a CLI capture or recording runs the menu bar icon is tinted; if the icon is hidden, a toast names the app (at most every 30 s per app). See [`../SECURITY.md`](../SECURITY.md) for the threat model and limits.
 
@@ -261,7 +299,7 @@ Debug (`com.trongduong.snapzy.debug`) and release builds use separate sockets. T
 
 ## Wire protocol
 
-`SnapzyCLIProtocol` (Foundation-only, linked by the app): 4-byte big-endian length + one UTF-8 JSON document, max 1 MiB. The first request must be `hello` with `protocolVersion` (`"1.1"`; 1.1 added `automation.*`); a different major version gets `versionMismatch`, and an older minor answers new methods with `unknownMethod`. Requests are `{id, method, params}`, responses `{id, result}` or `{id, error}`; errors to unreadable requests use `id: 0`. Methods: `hello`, `system.status`, `list.displays|windows|apps`, `capture.screen|window|area`, `record.screen|window|area|stop|status`, `automation.list|run`, `agent.tools|call` (token-bound, for `snapzy mcp`). One request at a time per connection; 5 s handshake and 60 s idle timeouts (idle = between requests; a running request has no server limit except `automation.run`, closed after 15 min); over 8 connections the server answers `busy` instead of refusing.
+`SnapzyCLIProtocol` (Foundation-only, linked by the app): 4-byte big-endian length + one UTF-8 JSON document, max 1 MiB. The first request must be `hello` with `protocolVersion` (`"1.2"`; 1.1 added `automation.*`, 1.2 `history.list`); a different major version gets `versionMismatch`, and an older minor answers new methods with `unknownMethod`. Requests are `{id, method, params}`, responses `{id, result}` or `{id, error}`; errors to unreadable requests use `id: 0`. Methods: `hello`, `system.status`, `list.displays|windows|apps`, `capture.screen|window|area`, `record.screen|window|area|stop|status`, `automation.list|run`, `history.list`, `agent.tools|call` (token-bound, for `snapzy mcp`). One request at a time per connection; 5 s handshake and 60 s idle timeouts (idle = between requests; a running request has no server limit except `automation.run`, closed after 15 min); over 8 connections the server answers `busy` instead of refusing.
 
 ## Source map
 
@@ -269,7 +307,7 @@ Debug (`com.trongduong.snapzy.debug`) and release builds use separate sockets. T
 | --- | --- |
 | `Packages/SnapzyCLIKit/` | `SnapzyCLIProtocol` (wire), `SnapzyCLIClient` (socket, app locator/launcher), `SnapzyCLICore` (commands, output; `Commands/Measure/`, `Measure/`, `Commands/Record/`), `SnapzyMeasureCore` (pixel edge engine shared with the app), `snapzy-dev` (dev executable) |
 | `SnapzyCLI/main.swift` | Xcode Command Line Tool target `SnapzyCLI` (product `snapzy`, module `SnapzyCLIMain`), embedded by the app's "Embed Command Line Tool" phase |
-| `Snapzy/Services/CommandLine/` | `CLIServer`, `CLISocketListener`, `CLIConnection`, `CLIRequestRouter`, authorization, identity, installer, activity indicator, handlers (`CLIAutomationHandlers` → `AutomationLauncher`) |
+| `Snapzy/Services/CommandLine/` | `CLIServer`, `CLISocketListener`, `CLIConnection`, `CLIRequestRouter`, authorization, identity, installer, activity indicator, handlers (`CLIAutomationHandlers` → `AutomationLauncher`, `CLIHistoryHandlers` → `snapzy.db`) |
 | `Snapzy/Services/Capture/HeadlessCapture/` | `HeadlessCaptureService`, `HeadlessRecordingService`, `CaptureTargetResolver`, staging, post-processor, `AppNameMatcher` |
 | `Snapzy/Features/CommandLine/` | Approval prompt |
 | `Snapzy/Features/Preferences/Components/PreferencesCommandLineSection.swift` | Settings section |

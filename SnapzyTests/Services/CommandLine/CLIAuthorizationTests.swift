@@ -21,6 +21,7 @@ private let terminal = CLICallerIdentity(
 private final class FakePrompter: CLIAuthorizationPrompting {
   var results: [CLIAuthorizationPromptResult]
   private(set) var askedCallers: [String] = []
+  private(set) var askedScopes: [CLIAccessScope] = []
 
   init(_ results: [CLIAuthorizationPromptResult]) {
     self.results = results
@@ -30,8 +31,9 @@ private final class FakePrompter: CLIAuthorizationPrompting {
   /// back-deployed swift_task_deinitOnExecutor, which aborts on macOS 13-15 (#668).
   deinit {}
 
-  func ask(_ caller: CLICallerIdentity, command _: String) -> CLIAuthorizationPromptResult {
+  func ask(_ caller: CLICallerIdentity, scope: CLIAccessScope, command _: String) -> CLIAuthorizationPromptResult {
     askedCallers.append(caller.displayName)
+    askedScopes.append(scope)
     return results.isEmpty ? .deny : results.removeFirst()
   }
 }
@@ -94,7 +96,11 @@ final class CLIAuthorizationCoordinatorTests: XCTestCase {
   ) -> (CLIAuthorizationCoordinator, CLIAuthorizationStore, FakePrompter) {
     let store = CLIAuthorizationStore(defaults: UserDefaultsFactory.make())
     let prompter = FakePrompter(results)
-    return (CLIAuthorizationCoordinator(store: store, prompter: prompter), store, prompter)
+    return (CLIAuthorizationCoordinator(
+      store: store,
+      historyStore: CLIAuthorizationStore(defaults: UserDefaultsFactory.make()),
+      prompter: prompter
+    ), store, prompter)
   }
 
   private func capture(_ coordinator: CLIAuthorizationCoordinator,

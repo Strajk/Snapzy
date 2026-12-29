@@ -26,6 +26,7 @@ enum PreferencesKeys {
   static let cliEnabled = "cliEnabled"
   /// JSON `[CLIApprovedCaller]`; machine-specific, never exported to config.toml.
   static let cliApprovedCallers = "cliApprovedCallers"
+  static let cliHistoryApprovedCallers = "cliHistoryApprovedCallers"
   static let showMenuBarIcon = "showMenuBarIcon"
   static let exportLocation = "exportLocation"
   static let exportLocationBookmark = "exportLocation.bookmark"

@@ -145,6 +145,7 @@ final class CLIServer {
     router.register(.recordStatus, CLIRecordStatusHandler())
     router.register(.automationList, CLIAutomationListHandler())
     router.register(.automationRun, CLIAutomationRunHandler())
+    router.register(.historyList, CLIHistoryListHandler())
     registerAgentRoutes(&router)
     return router
   }
@@ -152,6 +153,7 @@ final class CLIServer {
   /// Only what `snapzy mcp` needs, for when command line access is off. `system.status`
   /// stays so `snapzy status`/`doctor` still report access as off. Never `automation.*`:
   /// those capture and upload, and must stay behind the command line access switch.
+  /// Nor `history.*`, for the same reason.
   static func makeAgentRouter() -> CLIRequestRouter {
     var router = CLIRequestRouter()
     router.register(.systemStatus, CLIStatusHandler())

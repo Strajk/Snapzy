@@ -15,7 +15,7 @@ import SnapzyCLIProtocol
 public struct SnapzyCommand: AsyncParsableCommand {
   public static let configuration = CommandConfiguration(
     commandName: "snapzy",
-    abstract: "Capture and record the screen and run automations with Snapzy from the command line.",
+    abstract: "Capture and record the screen, find past captures and run automations with Snapzy.",
     discussion: """
     Output is JSON when stdout is not a terminal, or with --json.
 
@@ -24,7 +24,7 @@ public struct SnapzyCommand: AsyncParsableCommand {
       1  internal error, or an automation step failed
       2  invalid arguments
       3  Screen Recording permission or Snapzy onboarding missing
-      4  display, window, area, file, recording or automation not found
+      4  display, window, area, file, recording, past capture or automation not found
       5  Snapzy unavailable, busy, disabled, or version mismatch
       6  the automation's capture was cancelled
       7  this app (or this automation) is not allowed to use Snapzy
@@ -36,6 +36,7 @@ public struct SnapzyCommand: AsyncParsableCommand {
       ListCommand.self,
       CaptureCommand.self,
       RecordCommand.self,
+      HistoryCommand.self,
       AutomationCommand.self,
       MeasureCommand.self,
       MCPCommand.self,

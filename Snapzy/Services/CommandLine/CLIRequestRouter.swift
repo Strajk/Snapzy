@@ -15,8 +15,8 @@ nonisolated struct CLIRequestContext: Sendable {
   let peerPID: pid_t?
   /// The app behind the CLI, resolved once at handshake.
   var caller: CLICallerIdentity?
-  /// The user chose "Allow Once" earlier on this connection.
-  var isAllowedForConnection = false
+  /// What the user chose "Allow Once" for earlier on this connection.
+  var scopesAllowedForConnection: Set<CLIAccessScope> = []
 }
 
 nonisolated protocol CLIRequestHandling: Sendable {

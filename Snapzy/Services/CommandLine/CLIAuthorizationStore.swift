@@ -31,16 +31,22 @@ struct CLIApprovedCaller: Codable, Equatable, Identifiable {
 
 @MainActor
 final class CLIAuthorizationStore: ObservableObject {
+  /// Apps allowed (or refused) to capture.
   static let shared = CLIAuthorizationStore(defaults: .standard)
+  /// Apps allowed (or refused) to read History. A separate list, so an approval given for
+  /// capturing never turns into one for History, also after a downgrade and upgrade.
+  static let history = CLIAuthorizationStore(defaults: .standard, key: PreferencesKeys.cliHistoryApprovedCallers)
 
   /// Most recently used first.
   @Published private(set) var callers: [CLIApprovedCaller] = []
 
   private let defaults: UserDefaults
+  private let defaultsKey: String
 
-  init(defaults: UserDefaults) {
+  init(defaults: UserDefaults, key: String = PreferencesKeys.cliApprovedCallers) {
     self.defaults = defaults
-    callers = Self.load(from: defaults)
+    defaultsKey = key
+    callers = Self.load(from: defaults, key: key)
   }
 
   /// Explicit and nonisolated: the synthesized main-actor deinit hops through the
@@ -91,13 +97,13 @@ final class CLIAuthorizationStore: ObservableObject {
   private func save() {
     callers.sort { $0.lastUsedAt > $1.lastUsedAt }
     if let data = try? JSONEncoder().encode(callers) {
-      defaults.set(data, forKey: PreferencesKeys.cliApprovedCallers)
+      defaults.set(data, forKey: defaultsKey)
     }
   }
 
-  private static func load(from defaults: UserDefaults) -> [CLIApprovedCaller] {
+  private static func load(from defaults: UserDefaults, key: String) -> [CLIApprovedCaller] {
     guard
-      let data = defaults.data(forKey: PreferencesKeys.cliApprovedCallers),
+      let data = defaults.data(forKey: key),
       let callers = try? JSONDecoder().decode([CLIApprovedCaller].self, from: data)
     else { return [] }
     return callers.sorted { $0.lastUsedAt > $1.lastUsedAt }

@@ -6,6 +6,7 @@ Persistent history of screenshots, videos, and GIFs backed by GRDB SQLite, surfa
 
 - Status bar menu (Capture History).
 - Deep link `snapzy://open/history` (aliases `history`, `capture-history`).
+- `snapzy history latest|list` for terminals and agents, read only and approved per app: see [CLI.md](CLI.md#history).
 - Global shortcut `GlobalShortcutKind.history`, default ⌘⇧H (`ShortcutConfig.defaultHistory`), rebindable in Preferences → Shortcuts.
 
 ## Floating Panel

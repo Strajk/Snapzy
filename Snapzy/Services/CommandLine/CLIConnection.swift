@@ -44,7 +44,7 @@ final nonisolated class CLIConnection: @unchecked Sendable {
   private var isClosed = false
   private var peerPID: pid_t?
   private var caller: CLICallerIdentity?
-  private var isAllowedForConnection = false
+  private var scopesAllowedForConnection: Set<CLIAccessScope> = []
   /// The request being handled; cancelled on close so a pending approval
   /// prompt for a client that went away is never shown.
   private var inFlightRequest: Task<Void, Never>?
@@ -192,7 +192,7 @@ final nonisolated class CLIConnection: @unchecked Sendable {
       connectionID: id,
       peerPID: peerPID,
       caller: caller,
-      isAllowedForConnection: isAllowedForConnection
+      scopesAllowedForConnection: scopesAllowedForConnection
     )
     // Unknown methods go straight to the router (unknownMethod) without a
     // prompt, so a client cannot put its own text in front of the user.
@@ -206,7 +206,9 @@ final nonisolated class CLIConnection: @unchecked Sendable {
       case .denied(let error):
         response = CLIRequestRouter.encode(error, id: header.id)
       case .allowedForConnection:
-        self?.queue.async { self?.isAllowedForConnection = true }
+        self?.queue.async {
+          self?.scopesAllowedForConnection.insert(CLIAccessScope(method: header.method))
+        }
         response = await router.response(for: payload, header: header, context: context)
       case .allowed:
         response = await router.response(for: payload, header: header, context: context)

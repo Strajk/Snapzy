@@ -68,7 +68,7 @@ The export intentionally excludes secrets and machine-private state:
   on local Keychain items.
 - Capture history, temp files, annotation sidecars, upload history, caches, and
   app diagnostics are not part of `config.toml`.
-- Apps approved or denied for the `snapzy` command (`cliApprovedCallers`) are
+- Apps approved or denied for the `snapzy` command (`cliApprovedCallers`, `cliHistoryApprovedCallers`) are
   machine-specific and never exported or imported; only `cli_enabled` travels.
 - File-access security-scoped bookmarks are not portable. Imported folder paths
   may still need to be confirmed in Settings on the destination Mac.

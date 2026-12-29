@@ -954,10 +954,11 @@ final class SnapzyConfigurationImporterTests: XCTestCase {
     let defaults = UserDefaultsFactory.make()
     defaults.set(false, forKey: PreferencesKeys.cliEnabled)
     defaults.set(Data("[]".utf8), forKey: PreferencesKeys.cliApprovedCallers)
+    defaults.set(Data("[]".utf8), forKey: PreferencesKeys.cliHistoryApprovedCallers)
 
     let exported = SnapzyConfigurationExporter.exportTOML(defaults: defaults)
     XCTAssertTrue(exported.contains("cli_enabled = false"), exported)
-    XCTAssertFalse(exported.contains("approved"), "approved apps are machine-specific")
+    XCTAssertFalse(exported.localizedCaseInsensitiveContains("approved"), "approved apps are machine-specific")
 
     let target = UserDefaultsFactory.make()
     let result = SnapzyConfigurationImporter.importTOML(exported, defaults: target)

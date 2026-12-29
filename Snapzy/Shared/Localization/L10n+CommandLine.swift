@@ -87,7 +87,7 @@ extension L10n {
     )
     static let allowedAppsDescription = string(
       "command-line.allowed-apps-description",
-      defaultValue: "Apps that asked to use the snapzy command",
+      defaultValue: "Apps that asked to use the snapzy command. Capturing and reading History are allowed separately.",
       comment: "Settings row description for the allowed apps list"
     )
     static let allowedAppsEmpty = string(
@@ -95,15 +95,30 @@ extension L10n {
       defaultValue: "No app has asked yet",
       comment: "Shown when no app has asked to use the snapzy command"
     )
-    static let statusAllowed = string(
-      "command-line.status-allowed",
-      defaultValue: "Allowed",
-      comment: "Status of an app in the allowed apps list"
+    static let captureAllowed = string(
+      "command-line.capture-allowed",
+      defaultValue: "Capture allowed",
+      comment: "Status in the allowed apps list: this app may capture the screen"
     )
-    static let statusDenied = string(
-      "command-line.status-denied",
-      defaultValue: "Denied",
-      comment: "Status of an app in the allowed apps list"
+    static let captureDenied = string(
+      "command-line.capture-denied",
+      defaultValue: "Capture denied",
+      comment: "Status in the allowed apps list: this app may not capture the screen"
+    )
+    static let historyAllowed = string(
+      "command-line.history-allowed",
+      defaultValue: "History allowed",
+      comment: "Status in the allowed apps list: this app may read Snapzy's capture History"
+    )
+    static let historyDenied = string(
+      "command-line.history-denied",
+      defaultValue: "History denied",
+      comment: "Status in the allowed apps list: this app may not read Snapzy's capture History"
+    )
+    static let historyPromptMessage = string(
+      "command-line.history-prompt-message",
+      defaultValue: "It ran “snapzy history”. If you allow it, this app and anything it runs can list the screenshots, videos and GIFs in your History, including ones you took earlier, and find their files. This is separate from permission to capture your screen. You can change this later in Settings → Command Line.",
+      comment: "Body of the alert asking whether an app may read the capture History; keep snapzy history verbatim"
     )
     static let removeAppButton = string(
       "command-line.remove-app-button",
@@ -136,6 +151,15 @@ extension L10n {
         "command-line.prompt-title",
         defaultValue: "“%@” wants to capture your screen with Snapzy",
         comment: "Title of the alert asking whether an app may use the snapzy command; %@ is the app name",
+        appName
+      )
+    }
+
+    static func historyPromptTitle(_ appName: String) -> String {
+      format(
+        "command-line.history-prompt-title",
+        defaultValue: "“%@” wants to see your past captures in Snapzy",
+        comment: "Title of the alert asking whether an app may read the capture History; %@ is the app name",
         appName
       )
     }

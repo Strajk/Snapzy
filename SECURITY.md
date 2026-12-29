@@ -89,7 +89,7 @@ All permissions are requested through standard macOS prompts and can be revoked 
 ## Command Line Tool (`snapzy`)
 
 Snapzy embeds a `snapzy` command at `Snapzy.app/Contents/Helpers/snapzy` so agents and
-scripts can capture the screen. Because Snapzy holds the Screen Recording permission, the
+scripts can capture the screen and, with a separate approval, find captures the user already took. Because Snapzy holds the Screen Recording permission, the
 command must not turn that permission into a free-for-all for every local process. Details:
 [docs/CLI.md](docs/CLI.md).
 
@@ -98,8 +98,9 @@ command must not turn that permission into a free-for-all for every local proces
 | Transport | Unix domain socket in `~/Library/Application Support/Snapzy/CLI/` (directory `0700`, socket `0600`); every connection must have the same user ID (`getpeereid`). No network listener |
 | On/off | Settings → Command Line (`cliEnabled`, on by default). Off means no socket |
 | Approval | Every command except `status` requires the calling app to be approved: **Always Allow / Allow Once / Don't Allow**. No button answers Return; an unanswered prompt times out after 25 s and denies that request (not remembered; only Don't Allow is stored) |
+| Past captures | `snapzy history` has its own approval with its own prompt. An app allowed to capture is asked again before it can read History, because the capture prompt never mentioned past captures, which may be private. Neither approval grants the other; an app refused for capturing is refused for History too. Only path, type, date, pixel size, duration, file size and whether the file still exists are returned, never image data, thumbnails or linked projects. Turning History off stops it. Each read is logged with the app's name and a count, without file names |
 | Caller identity | Walk the CLI's parent processes to the first LaunchServices-registered app that is not Snapzy; verify the running process's code signature (Team ID, or Apple's anchor). Unverified apps are keyed by path, named by their bundle file name (not their own Info.plist), and the prompt shows a generic icon plus their real location |
-| Prompt abuse | Unknown methods are rejected before any prompt and the prompt only names known commands; at most 3 apps can wait for a prompt; prompts for connections that went away are never shown |
+| Prompt abuse | Unknown methods are rejected before any prompt and the prompt only names known commands; at most 3 prompts can wait (one per app and kind of access); prompts for connections that went away are never shown |
 | Visibility | The menu bar icon is tinted during every CLI capture; a toast names the app when the icon is hidden. Each capture is logged (`CLI` category) |
 | Revocation | Settings → Command Line → Allowed apps. Decisions are stored per machine and never exported to `config.toml` |
 | Side effects | CLI captures never touch the clipboard, Quick Access, or history, and never trigger a permission prompt |
@@ -112,6 +113,8 @@ Known limits — this is a consent check inside one user account, not a sandbox:
   (for example AppleScript, `open -a Terminal script.command`) or `exec` into an approved
   app's binary; parent processes are identified by PID. Such a process already has the
   user's full privileges, but treat approvals accordingly.
+- `snapzy history` returns paths; the caller opens the files with its own rights. Refusing it hides
+  where captures are, but does not protect files in folders that app can already read.
 - Approving an app that runs untrusted code (an agent with broad shell access) lets that code
   capture the screen whenever Snapzy is running. Use Allow Once, or turn command line access
   off, when that is not acceptable.

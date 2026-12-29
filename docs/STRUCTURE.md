@@ -338,7 +338,7 @@ SnapzyUITests/
 
 | Store | Used for |
 | --- | --- |
-| `UserDefaults` | Preferences, shortcut configs, onboarding flags, feature toggles, selected OCR provider and custom endpoint metadata (`ocr.selectedModel`, `ocr.customModels`), `snapzy` CLI access (`cliEnabled`) and approved apps (`cliApprovedCallers`, never exported) |
+| `UserDefaults` | Preferences, shortcut configs, onboarding flags, feature toggles, selected OCR provider and custom endpoint metadata (`ocr.selectedModel`, `ocr.customModels`), `snapzy` CLI access (`cliEnabled`) and approved apps (`cliApprovedCallers`, `cliHistoryApprovedCallers`, never exported) |
 | `Keychain` | Cloud access key, secret key, optional cloud protection password, custom OCR endpoint API keys |
 | `Application Support/Snapzy/Captures/` | Temp captures, per-session recording processing files, and recording metadata sidecars |
 | `Application Support/Snapzy/AnnotationSessions/` | Sidecar packages for committed editable screenshot annotation sessions |

@@ -135,6 +135,30 @@ final class CLIClientSocketTests: XCTestCase {
     XCTAssertEqual(list, CLIWindowList(windows: []))
   }
 
+  func testHistory_olderAppGetsUpdateHintWithoutBeingAsked() throws {
+    let server = try FakeSnapzyServer { header, _ in
+      guard header.method == "hello" else {
+        XCTFail("sent \(header.method) to an app that cannot answer it")
+        return nil
+      }
+      return FakeSnapzyServer.hello(id: header.id, protocolVersion: .automations)
+    }
+    let client = try CLIClient(
+      connection: SocketConnection.connect(path: server.path),
+      cliVersion: "test",
+      requestTimeout: 2
+    )
+    defer { client.close() }
+
+    XCTAssertThrowsError(try HistoryCommand.fetch(client, HistoryListParams(limit: 1))) { error in
+      let error = error as? CLIError
+      XCTAssertEqual(error?.code, .unknownMethod)
+      XCTAssertEqual(error?.code.exitCode, 5)
+      XCTAssertEqual(error?.message, "Update Snapzy to read its History")
+      XCTAssertTrue(error?.hint?.contains("Snapzy 2.1.0") == true)
+    }
+  }
+
   func testErrorResponseSurfacesAsCLIError() throws {
     let server = try FakeSnapzyServer { header, _ in
       header.method == "hello"

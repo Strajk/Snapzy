@@ -149,6 +149,24 @@ final class DoctorTests: XCTestCase {
     XCTAssertEqual(DoctorReport(checks: checks).failureCode, .permissionDenied)
   }
 
+  func testHistoryRefusalIsAdvisory() {
+    func checks(_ history: CLIStatus.Authorization?) -> [DoctorCheck] {
+      Doctor.statusChecks(CLIStatus(
+        appVersion: "2.4.0",
+        cliEnabled: true,
+        onboardingCompleted: true,
+        screenRecordingPermission: .granted,
+        authorization: .allowed,
+        historyAuthorization: history
+      ))
+    }
+
+    XCTAssertEqual(checks(.allowed).last?.name, "history authorization")
+    XCTAssertEqual(checks(.denied).last?.ok, false)
+    XCTAssertNil(DoctorReport(checks: checks(.denied)).failureCode, "the app can still capture")
+    XCTAssertEqual(checks(nil).last?.name, "authorization", "an older Snapzy does not report it")
+  }
+
   func testFirstCodedFailureWins() {
     let report = DoctorReport(checks: [
       .pass("cli", "ok"),

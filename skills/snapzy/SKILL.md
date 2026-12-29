@@ -1,6 +1,6 @@
 ---
 name: snapzy
-description: "Take screenshots and screen recordings on macOS with the `snapzy` command line tool — a whole display, one window (even when covered), or a rectangle — and get back a file path plus JSON metadata, with no clicks or overlay. Use this whenever you need to see what is on the user's Mac screen: checking how an app or UI change looks, grabbing a window of a running app (simulator, browser, editor), capturing an error dialog, or giving yourself a screenshot to look at — or recording a demo video of it — even if the user just says \"take a screenshot\", \"record my screen\", \"look at my screen\" or \"what does the window look like\". Also use it when the user mentions Snapzy's CLI, `snapzy` / `snapzy-debug` exit codes or approval prompts, or is working on the CLI's code (SnapzyCLIKit, CLIServer, headless capture) in the Snapzy repo."
+description: "Take screenshots and screen recordings on macOS with the `snapzy` command line tool — a whole display, one window (even when covered), or a rectangle — and get back a file path plus JSON metadata, with no clicks or overlay. It also finds screenshots and recordings the user already took. Use this whenever you need to see what is on the user's Mac screen: checking how an app or UI change looks, grabbing a window of a running app (simulator, browser, editor), capturing an error dialog, or giving yourself a screenshot to look at — or recording a demo video of it — even if the user just says \"take a screenshot\", \"record my screen\", \"look at my screen\", \"look at the screenshot I just took\" or \"what does the window look like\". Also use it when the user mentions Snapzy's CLI, `snapzy` / `snapzy-debug` exit codes or approval prompts, or is working on the CLI's code (SnapzyCLIKit, CLIServer, headless capture) in the Snapzy repo."
 ---
 
 # snapzy
@@ -58,6 +58,24 @@ Run commands one at a time: the app serves one capture at a time and answers `bu
 - One recording at a time; `busy` (exit 5) means one is already running. `targetNotFound` (exit 4) from `record stop` means nothing is recording.
 - A recording captures everything on that display or window for its whole length — record only what the task needs, keep it short, and tell the user you are recording.
 
+### Captures the user already took
+
+When the user refers to a screenshot or recording they made ("the screenshot I just took", "my last recording"), find it instead of capturing the screen again or asking for the path.
+
+| Goal | Command |
+| --- | --- |
+| Newest capture | `snapzy history latest` |
+| Its bare path, for another command | `snapzy history latest --path` |
+| The last three screenshots | `snapzy history latest -n 3 --type screenshot` |
+| Recent ones to choose from | `snapzy history list --since 2h [--match TEXT] [--type screenshot\|video\|gif]` |
+
+- Prints `{"captures":[{"path":…,"type":"screenshot","capturedAt":"2026-11-23T09:15:00Z","width":…,"height":…,"bytes":…,"missing":false}]}`, newest first; videos and GIFs may add `durationSeconds`. Read the `path` with your image-viewing tool right away: an unsaved capture moves when the user saves it.
+- Check `capturedAt`. If the newest capture is older than what the user describes, say so instead of guessing.
+- **Separate approval**: being allowed to capture does not include this. If `historyAuthorization` in `snapzy status` is `undetermined`, warn the user about the prompt first. If it is absent, their Snapzy is too old.
+- Exit 4 from `latest`: nothing matches (`list` prints an empty array instead). Exit 5: `disabled` means History is off in Settings → History, `unknownMethod` means Snapzy needs an update.
+- Captures you made with `snapzy capture` or `record` are never in History; use the path those commands returned.
+- History can hold private captures. Ask only for what the task needs (`latest`, or a narrow `--since`/`--match`), and do not open captures the user did not mean.
+
 Useful options on every `capture`:
 
 - `-o PATH` — a file, a directory (trailing `/` or existing dir), or `-` for raw image bytes on stdout. An existing file fails with exit 2 unless `--force`.
@@ -96,7 +114,7 @@ Window captures add `window` (`id`, `title`, `app {name, bundleID, pid}`, `frame
 | 1 | `internal` | Report message to the user; retry once at most |
 | 2 | `invalidArguments` | Fix flags (`snapzy help capture window`), area partly off screen, or `-o` exists → add `--force` or pick a new name |
 | 3 | `permissionDenied`, `onboardingIncomplete` | Snapzy lacks Screen Recording, or it was just granted and Snapzy needs a relaunch, or setup is unfinished. The user must fix this in Snapzy/System Settings — you can't |
-| 4 | `targetNotFound` | Re-list; the window may have closed, be off screen, or the app name differs |
+| 4 | `targetNotFound` | Re-list; the window may have closed, be off screen, or the app name differs. From `history latest`: loosen the filters |
 | 5 | `appUnavailable`, `launchTimeout`, `disabled`, `busy`, `versionMismatch`, `unknownMethod` | `disabled` → user turns on Settings → Command Line. `busy` → wait and retry. Screen locked → ask user to unlock. Otherwise run `snapzy doctor` |
 | 7 | `notAuthorized` | The calling app (your terminal / Claude / editor) was denied or nobody answered the prompt. Ask the user to retry and click Allow, or re-allow it in Settings → Command Line → Allowed apps. Don't loop — each retry shows another prompt |
 
@@ -106,4 +124,4 @@ Window captures add `window` (`id`, `title`, `app {name, bundleID, pid}`, `frame
 
 - A capture shows the user's real screen, which may include private content (messages, other tabs). Capture the narrowest target that answers the question — a window rather than the whole screen — and don't take screenshots the task doesn't need.
 - Headless captures never touch the clipboard, Quick Access, history or sounds; there is nothing to clean up besides files you wrote.
-- Approval is per calling app and is the user's decision. Never try to change `cliApprovedCallers` or other Snapzy defaults yourself.
+- Approval is per calling app and is the user's decision. Never try to change `cliApprovedCallers`, `cliHistoryApprovedCallers` or other Snapzy defaults yourself.

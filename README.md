@@ -166,7 +166,7 @@ Hover a Quick Access card, then press the key. Active only while the pointer is 
 
 The `snapzy` helper is at `/Applications/Snapzy.app/Contents/Helpers/snapzy`. Add it to your `PATH` from **Settings → Command Line → Install**.
 
-Access is approved per calling app. All commands other than `snapzy status` require an approved caller app; after approval, that app can use later commands without repeated prompts.
+Access is approved per calling app. All commands other than `snapzy status` require an approved caller app; after approval, that app can use later commands without repeated prompts. Finding captures you already took with `snapzy history` is approved separately from capturing.
 
 ~~~bash
 snapzy list windows --app Safari
@@ -174,6 +174,7 @@ snapzy capture window --app Safari --max-dimension 1568 -o shot.png
 snapzy capture area --rect 0,0,800,600 -o area.png
 snapzy record screen --duration 10 -o demo.mov
 snapzy measure window --app Safari --at 24,180 --box 0,0,800,60
+open "$(snapzy history latest --path)"
 ~~~
 
 See the [CLI reference](docs/CLI.md).

@@ -45,9 +45,10 @@ final class CLISocketListenerTests: XCTestCase {
       lock.withLock { calls }
     }
 
-    func authorize(_ context: CLIRequestContext, method _: String) async -> CLIAuthorizationOutcome {
-      lock.withLock { calls.append(context.isAllowedForConnection) }
-      return context.isAllowedForConnection ? .allowed : .allowedForConnection
+    func authorize(_ context: CLIRequestContext, method: String) async -> CLIAuthorizationOutcome {
+      let isAllowed = context.scopesAllowedForConnection.contains(CLIAccessScope(method: method))
+      lock.withLock { calls.append(isAllowed) }
+      return isAllowed ? .allowed : .allowedForConnection
     }
   }
 
@@ -138,6 +139,7 @@ final class CLISocketListenerTests: XCTestCase {
   ) throws -> CLISocketListener {
     var router = CLIRequestRouter()
     router.register(.listDisplays, StubHandler())
+    router.register(.historyList, StubHandler())
     let listener = CLISocketListener(
       path: path ?? socketPath,
       hello: HelloResponse(appVersion: "9.9.9", appBuild: "1", bundleID: "com.trongduong.snapzy.tests"),
@@ -348,6 +350,20 @@ final class CLISocketListenerTests: XCTestCase {
     }
 
     XCTAssertEqual(authorizer.allowedForConnectionFlags, [false, true])
+  }
+
+  func testAllowOnceForCapturingDoesNotCoverHistory() throws {
+    let authorizer = AllowOnceAuthorizer()
+    _ = try startListener(authorizer: authorizer)
+    let client = try TestClient(path: socketPath)
+    _ = try client.hello()
+
+    for (id, method) in [(2, "list.displays"), (3, "history.list"), (4, "history.list"), (5, "list.displays")] {
+      try client.send(#"{"id":\#(id),"method":"\#(method)","params":{}}"#)
+      XCTAssertNotNil(client.receive())
+    }
+
+    XCTAssertEqual(authorizer.allowedForConnectionFlags, [false, false, true, true])
   }
 
   func testUnknownMethodIsRejectedWithoutAuthorization() throws {

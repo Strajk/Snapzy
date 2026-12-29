@@ -237,6 +237,23 @@ enum Doctor {
         code: .notAuthorized
       ))
     }
+
+    // Advisory: an app refused for History can still capture.
+    switch status.historyAuthorization {
+    case .allowed:
+      checks.append(.pass("history authorization", "this app may read History"))
+    case .undetermined:
+      checks.append(.pass("history authorization", "not asked yet; Snapzy asks on the first `snapzy history`"))
+    case .denied:
+      checks.append(.fail(
+        "history authorization",
+        "this app may not read History",
+        hint: "Remove it from Settings → Command Line → Allowed apps, then retry",
+        code: nil
+      ))
+    case nil:
+      break
+    }
     return checks
   }
 }

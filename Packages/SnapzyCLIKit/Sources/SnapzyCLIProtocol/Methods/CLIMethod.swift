@@ -21,6 +21,7 @@
 //  | record.status    | CLIEmpty            | CLIRecordingStatus |
 //  | automation.list  | CLIEmpty            | CLIAutomationList |
 //  | automation.run   | CLIAutomationRunParams | CLIAutomationRunResult |
+//  | history.list     | HistoryListParams   | CLIHistoryList    |
 //  | agent.tools      | AgentToolsParams    | AgentToolList     |
 //  | agent.call       | AgentCallParams     | AgentCallResult   |
 //
@@ -46,6 +47,8 @@ public enum CLIMethod: String, Codable, Sendable, CaseIterable {
   case automationList = "automation.list"
   /// Waits for the run to finish, including an interactive area selection.
   case automationRun = "automation.run"
+  /// Protocol 1.2. Captures the user already took; approved separately from capturing.
+  case historyList = "history.list"
   /// Annotate AI tools for `snapzy mcp`; authorized by a session token (CLIAgentModels).
   case agentTools = "agent.tools"
   case agentCall = "agent.call"

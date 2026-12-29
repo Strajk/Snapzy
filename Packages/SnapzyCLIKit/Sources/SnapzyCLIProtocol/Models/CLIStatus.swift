@@ -39,18 +39,23 @@ public struct CLIStatus: Codable, Sendable, Equatable {
   public let onboardingCompleted: Bool
   public let screenRecordingPermission: Permission
   public let authorization: Authorization
+  /// Whether this app may read History (`history.*`), which is approved separately.
+  /// Absent from a Snapzy that does not serve it.
+  public let historyAuthorization: Authorization?
 
   public init(
     appVersion: String,
     cliEnabled: Bool,
     onboardingCompleted: Bool,
     screenRecordingPermission: Permission,
-    authorization: Authorization
+    authorization: Authorization,
+    historyAuthorization: Authorization? = nil
   ) {
     self.appVersion = appVersion
     self.cliEnabled = cliEnabled
     self.onboardingCompleted = onboardingCompleted
     self.screenRecordingPermission = screenRecordingPermission
     self.authorization = authorization
+    self.historyAuthorization = historyAuthorization
   }
 }

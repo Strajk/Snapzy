@@ -9,11 +9,14 @@
 import Foundation
 
 public struct ProtocolVersion: Codable, Sendable, Hashable, Comparable, CustomStringConvertible {
-  /// 1.1 added `automation.list` and `automation.run`.
-  public static let current = ProtocolVersion(major: 1, minor: 1)
+  /// 1.1 added `automation.list` and `automation.run`; 1.2 added `history.list`.
+  public static let current = ProtocolVersion(major: 1, minor: 2)
 
   /// First version that serves `automation.*`.
   public static let automations = ProtocolVersion(major: 1, minor: 1)
+
+  /// First version that serves `history.*`.
+  public static let history = ProtocolVersion(major: 1, minor: 2)
 
   public let major: Int
   public let minor: Int

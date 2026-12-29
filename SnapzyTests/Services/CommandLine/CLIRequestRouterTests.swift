@@ -80,6 +80,7 @@ final class CLIRequestRouterTests: XCTestCase {
     let methods = CLIServer.makeAgentRouter().registeredMethods
     XCTAssertFalse(methods.contains(CLIMethod.automationList.rawValue))
     XCTAssertFalse(methods.contains(CLIMethod.automationRun.rawValue))
+    XCTAssertFalse(methods.contains(CLIMethod.historyList.rawValue))
     XCTAssertEqual(methods, Set([CLIMethod.systemStatus, .agentTools, .agentCall].map(\.rawValue)))
   }
 

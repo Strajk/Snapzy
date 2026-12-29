@@ -29,7 +29,12 @@ nonisolated struct CLIStatusHandler: CLIRequestHandling {
       ),
       authorization: CLIAuthorizationCoordinator.shared.authorizationStatus(
         for: context.caller,
-        allowedForConnection: context.isAllowedForConnection
+        allowedForConnection: context.scopesAllowedForConnection.contains(.capture)
+      ),
+      historyAuthorization: CLIAuthorizationCoordinator.shared.authorizationStatus(
+        for: context.caller,
+        scope: .history,
+        allowedForConnection: context.scopesAllowedForConnection.contains(.history)
       )
     )
   }
