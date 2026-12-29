@@ -526,6 +526,11 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
   private var gestureUndoCheckpointed = false
   /// Raw image point where a rotation-handle drag started.
   private var rotationPressPoint: CGPoint?
+  /// Alignment guides of the running drag or resize.
+  private var alignmentSnap = AnnotateAlignmentSnapSession()
+  /// Snapped line/arrow end to commit. `gestureLastPoint` stays the raw pointer so a
+  /// modifier change re-evaluates the snap from where the pointer really is.
+  private var gestureSnappedEndpoint: CGPoint?
 
   // Layered canvas composition: stacked child views let CoreAnimation composite
   // unchanged content straight from their backing stores (a layer-backed view
@@ -861,6 +866,7 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
     isDrawing
       || isSelectingArea
       || state.combineDropPreview != nil
+      || !alignmentSnap.guides.isEmpty
       || (state.selectedTool == .measure && measureHoverItem != nil)
       || (state.selectedTool == .magnifier && !isDrawing && magnifierHoverItem != nil)
   }
@@ -1383,7 +1389,9 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
       (.sendBackward, L10n.AnnotateUI.sendBackward, "[", [.command]),
       (.sendToBack, L10n.AnnotateUI.sendToBack, "[", [.command, .option])
     ]
-    guard actions.contains(where: { state.canArrangeSelection($0.0) }) else { return }
+    let canArrange = actions.contains(where: { state.canArrangeSelection($0.0) })
+    let canAlign = state.canShowAlignmentActions
+    guard canArrange || canAlign else { return }
 
     let submenu = NSMenu(title: L10n.AnnotateUI.arrange)
     submenu.autoenablesItems = false
@@ -1396,6 +1404,7 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
       item.isEnabled = state.canArrangeSelection(action)
       submenu.addItem(item)
     }
+    if canAlign { appendAlignmentItems(to: submenu) }
 
     if !menu.items.isEmpty {
       menu.addItem(.separator())
@@ -1403,6 +1412,22 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
     let parent = NSMenuItem(title: L10n.AnnotateUI.arrange, action: nil, keyEquivalent: "")
     parent.submenu = submenu
     menu.addItem(parent)
+  }
+
+  /// Align / distribute commands for a multi-selection, below the stacking order.
+  private func appendAlignmentItems(to submenu: NSMenu) {
+    let available = state.availableAlignmentActions
+    for group in AnnotateAlignmentAction.groups {
+      submenu.addItem(.separator())
+      for action in group {
+        let item = AnnotateClosureMenuItem(title: action.title, keyEquivalent: "") { [weak self] in
+          self?.state.alignSelectedAnnotations(action)
+        }
+        item.image = NSImage(systemSymbolName: action.symbolName, accessibilityDescription: nil)
+        item.isEnabled = available.contains(action)
+        submenu.addItem(item)
+      }
+    }
   }
 
   /// Canvas-space point under a screen location, unclamped (drop targeting can sit
@@ -2064,7 +2089,7 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
         drawingToolGesture?.trackPointer(at: displayPoint, zoomLevel: state.zoomLevel)
         guard drawingToolGesture?.crossedDragThreshold == true else { return }
       }
-      applyAnnotationDrag(to: imagePoint, optionHeld: event.modifierFlags.contains(.option))
+      applyAnnotationDrag(to: imagePoint, modifiers: event.modifierFlags)
       return
     }
 
@@ -2112,7 +2137,7 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
     }
 
     if isDraggingAnnotation, let imagePoint = gestureLastPoint {
-      applyAnnotationDrag(to: imagePoint, optionHeld: event.modifierFlags.contains(.option))
+      applyAnnotationDrag(to: imagePoint, modifiers: event.modifierFlags)
       return
     }
 
@@ -2173,14 +2198,15 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
 
   /// Option-drag duplicates: originals stay put, copies follow the pointer.
   /// Releasing Option mid-drag turns it back into a regular move. Same
-  /// convention as Figma / Sketch / Keynote.
-  private func applyAnnotationDrag(to imagePoint: CGPoint, optionHeld: Bool) {
+  /// convention as Figma / Sketch / Keynote. Command turns snapping off.
+  private func applyAnnotationDrag(to imagePoint: CGPoint, modifiers: NSEvent.ModifierFlags) {
+    let optionHeld = modifiers.contains(.option)
     let activeIds = draggingAnnotationIds.isEmpty
       ? Set(draggingAnnotationId.map { [$0] } ?? [])
       : draggingAnnotationIds
     guard let start = dragStart, !activeIds.isEmpty else { return }
-    let dx = imagePoint.x - start.x
-    let dy = imagePoint.y - start.y
+    var dx = imagePoint.x - start.x
+    var dy = imagePoint.y - start.y
     gestureLastPoint = imagePoint
 
     let wantsDuplicate = optionHeld && (gestureDidMutate || dx != 0 || dy != 0)
@@ -2194,13 +2220,25 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
       invalidateDrawing()
     }
 
+    let snapped = alignmentSnap.snappedMove(
+      CGVector(dx: dx, dy: dy),
+      originals: gestureOriginalItems,
+      isDuplicating: isDuplicatingDrag,
+      input: alignmentSnapInput(at: imagePoint, modifiers: modifiers),
+      state: state
+    )
+    dx = snapped.dx
+    dy = snapped.dy
+
     if isDuplicatingDrag {
       applyDuplicateDragPreview(dx: dx, dy: dy, activeIds: activeIds)
     } else {
       applyMoveDragPreview(dx: dx, dy: dy, activeIds: activeIds)
     }
 
-    applyCombineSnapIfNeeded(activeIds: activeIds)
+    if !modifiers.contains(.command) {
+      applyCombineSnapIfNeeded(activeIds: activeIds)
+    }
     updateLiveCanvas()
     if isDuplicatingDrag {
       gestureDidMutate = true
@@ -2214,6 +2252,18 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
       NSCursor.closedHand.set()
     }
     invalidateLiveLayers()
+  }
+
+  private func alignmentSnapInput(
+    at imagePoint: CGPoint,
+    modifiers: NSEvent.ModifierFlags
+  ) -> AnnotateAlignmentSnapSession.Input {
+    let start = dragStart ?? imagePoint
+    return AnnotateAlignmentSnapSession.Input(
+      travel: CGVector(dx: imagePoint.x - start.x, dy: imagePoint.y - start.y),
+      imagePointsPerScreenPoint: selectionChromeMetrics.imageLength(forScreenPoints: 1),
+      bypass: modifiers.contains(.command)
+    )
   }
 
   private func applyMoveDragPreview(dx: CGFloat, dy: CGFloat, activeIds: Set<UUID>) {
@@ -2289,6 +2339,20 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
     case .lineStart, .lineEnd:
       var item = original
       let isStart = handle == .lineStart
+      let anchor: CGPoint
+      switch item.type {
+      case .arrow(let geometry): anchor = isStart ? geometry.end : geometry.start
+      case .line(let start, let end): anchor = isStart ? end : start
+      default: return
+      }
+      let imagePoint = alignmentSnap.snappedEndpoint(
+        imagePoint,
+        anchor: anchor,
+        of: original,
+        input: alignmentSnapInput(at: imagePoint, modifiers: event.modifierFlags),
+        state: state
+      )
+      gestureSnappedEndpoint = imagePoint
       switch item.type {
       case .arrow(let geometry):
         let updated = geometry.withEndpoints(
@@ -2399,6 +2463,15 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
       if let transform {
         newBounds = AnnotationRotationGesture.anchoredBounds(forLocalResize: newBounds, originalTransform: transform)
       }
+      newBounds = alignmentSnap.snappedResize(
+        newBounds,
+        of: original,
+        handle: handle,
+        keepsAspect: proportional,
+        fromCenter: fromCenter,
+        input: alignmentSnapInput(at: imagePoint, modifiers: event.modifierFlags),
+        state: state
+      )
       gestureLastResizeBounds = newBounds
       var resized = original.applyingResizeBounds(newBounds)
       if scaleText {
@@ -2466,7 +2539,7 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
         }()
         switch handle {
         case .lineStart:
-          if let lastPoint = gestureLastPoint {
+          if let lastPoint = gestureSnappedEndpoint {
             if isArrow {
               state.updateArrowEndpoint(id: resizeId, start: lastPoint)
             } else {
@@ -2474,7 +2547,7 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
             }
           }
         case .lineEnd:
-          if let lastPoint = gestureLastPoint {
+          if let lastPoint = gestureSnappedEndpoint {
             if isArrow {
               state.updateArrowEndpoint(id: resizeId, end: lastPoint)
             } else {
@@ -2741,6 +2814,8 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
     gestureDidMutate = false
     gestureUndoCheckpointed = false
     rotationPressPoint = nil
+    alignmentSnap = AnnotateAlignmentSnapSession()
+    gestureSnappedEndpoint = nil
   }
 
   @MainActor
@@ -3040,6 +3115,12 @@ final class DrawingCanvasNSView: NSView, NSMenuItemValidation {
     drawCurrentStrokePreview(sourceImage: sourceImage, sourceCGImage: sourceCGImage, in: context)
     drawAreaSelectionPreview(in: context)
     drawCombineDropPreview(in: context)
+    AnnotateAlignmentGuideRenderer.draw(
+      alignmentSnap.guides,
+      canvas: effectiveCanvasBounds,
+      metrics: selectionChromeMetrics,
+      in: context
+    )
     context.restoreGState()
   }
 

@@ -2017,6 +2017,12 @@ private struct InlineAreaPropertiesBar: View {
         HStack(spacing: 8) {
           contextPill
 
+          if state.quickPropertiesSelectedAnnotationCount > 1, state.canShowAlignmentActions {
+            InlineAreaPropertyGroup(title: L10n.AnnotateAlign.title) {
+              AnnotateAlignmentButtons(state: state, buttonWidth: 25, height: InlineAreaChrome.propertyControlHeight)
+            }
+          }
+
           if state.quickPropertiesSupportsStrokeColor {
             InlineAreaColorControl(
               title: colorTitle,

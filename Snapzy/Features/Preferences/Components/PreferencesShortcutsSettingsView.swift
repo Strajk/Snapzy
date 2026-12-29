@@ -899,6 +899,10 @@ struct ShortcutsSettingsView: View {
       label: L10n.ShortcutOverlay.scaleTextSize,
       shortcut: "⌘ resize"
     )
+    ReadOnlyShortcutRow(
+      label: L10n.AnnotateAlign.moveWithoutSnapping,
+      shortcut: "⌘ drag"
+    )
   }
 
 
