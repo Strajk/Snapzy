@@ -112,6 +112,12 @@
       ]
     },
     {
+      "file": "Features/VideoFrame.xcstrings",
+      "prefixes": [
+        "video-frame."
+      ]
+    },
+    {
       "file": "Features/WhatsNew.xcstrings",
       "prefixes": [
         "whats-new."

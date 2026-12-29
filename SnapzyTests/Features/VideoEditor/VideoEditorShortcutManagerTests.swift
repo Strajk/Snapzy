@@ -55,6 +55,35 @@ final class VideoEditorShortcutManagerTests: XCTestCase {
     XCTAssertFalse(manager.matches(.aiPrompt, event: commandK))
   }
 
+  func testFrameShortcutsPersistAndTheirDefaultsAreFree() {
+    let defaults = UserDefaultsFactory.make()
+    let manager = VideoEditorShortcutManager(defaults: defaults)
+    let expected: [(VideoEditorActionShortcutKind, ShortcutConfig)] = [
+      (.copyFrame, VideoEditorShortcutManager.defaultCopyFrame),
+      (.saveFrame, VideoEditorShortcutManager.defaultSaveFrame),
+      (.annotateFrame, VideoEditorShortcutManager.defaultAnnotateFrame),
+    ]
+    for (kind, config) in expected {
+      XCTAssertEqual(manager.shortcut(for: kind), config)
+      guard case .accept(nil) = ShortcutValidationService.shared.validateVideoEditorActionShortcut(config, for: kind) else {
+        return XCTFail("\(config.displayString) collides")
+      }
+    }
+
+    let custom = ShortcutConfig(keyCode: UInt32(kVK_ANSI_J), modifiers: UInt32(cmdKey | optionKey))
+    manager.setShortcut(custom, for: .saveFrame)
+    manager.setShortcut(nil, for: .copyFrame)
+    manager.setActionShortcutEnabled(false, for: .annotateFrame)
+    let reloaded = VideoEditorShortcutManager(defaults: defaults)
+    XCTAssertEqual(reloaded.shortcut(for: .saveFrame), custom)
+    XCTAssertNil(reloaded.shortcut(for: .copyFrame))
+    XCTAssertNil(reloaded.activeShortcut(for: .annotateFrame))
+
+    reloaded.resetToDefaults()
+    let reset = VideoEditorShortcutManager(defaults: defaults)
+    for (kind, config) in expected { XCTAssertEqual(reset.activeShortcut(for: kind), config) }
+  }
+
   func testValidationRejectsReservedEditorCombos() {
     let validator = ShortcutValidationService.shared
     let undo = ShortcutConfig(keyCode: UInt32(kVK_ANSI_Z), modifiers: UInt32(cmdKey))

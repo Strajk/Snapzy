@@ -56,6 +56,8 @@ class VideoEditorWindow: NSWindow {
   var onTransportKey: ((TransportKey) -> Bool)?
   /// Configurable AI prompt shortcut (default ⌘K). Returns whether the key was handled.
   var onAIPromptShortcut: (() -> Bool)?
+  /// Configurable Copy / Save / Annotate Frame shortcuts. Returns whether the key was handled.
+  var onFrameShortcut: ((VideoEditorFrameAction) -> Bool)?
   /// Intercepts ⌘A when no text input is active to select all items on the focused timeline track.
   var onSelectAllTrackItems: (() -> Bool)?
 
@@ -358,6 +360,14 @@ class VideoEditorWindow: NSWindow {
       if onAIPromptShortcut() {
         return true
       }
+    }
+
+    if let onFrameShortcut,
+       let action = VideoEditorFrameAction.allCases.first(where: {
+         VideoEditorShortcutManager.shared.matches($0.shortcutKind, event: event)
+       }),
+       event.isARepeat || onFrameShortcut(action) {
+      return true
     }
 
     let selectAllMods = event.modifierFlags.intersection([

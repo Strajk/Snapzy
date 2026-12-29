@@ -509,6 +509,32 @@ final class SnapzyConfigurationImporterTests: XCTestCase {
     XCTAssertTrue(source.contains("[shortcuts.video_editor.ai_prompt]"))
   }
 
+  func testVideoFrameShortcutsRoundTripThroughTOML() {
+    let defaults = UserDefaultsFactory.make()
+    let manager = VideoEditorShortcutManager.shared
+    manager.resetToDefaults()
+    defer { manager.resetToDefaults() }
+
+    let source = SnapzyConfigurationDefaultDocument.toml()
+    for section in ["copy_frame", "save_frame", "annotate_frame"] {
+      XCTAssertTrue(source.contains("[shortcuts.video_editor.\(section)]"))
+    }
+    let result = SnapzyConfigurationImporter.importTOML("""
+    schema_version = 1
+
+    [shortcuts.video_editor.save_frame]
+    enabled = false
+    key = "j"
+    modifiers = ["command", "option"]
+    """, defaults: defaults)
+    XCTAssertFalse(result.hasErrors)
+    XCTAssertEqual(manager.shortcut(for: .saveFrame)?.displayString, "⌘ ⌥ J")
+    XCTAssertFalse(manager.isActionShortcutEnabled(for: .saveFrame))
+    XCTAssertEqual(manager.shortcut(for: .copyFrame), VideoEditorShortcutManager.defaultCopyFrame)
+
+    XCTAssertTrue(manager.isActionShortcutEnabled(for: .copyFrame))
+  }
+
   func testImportAppliesNewConfigurationFields() {
     let defaults = UserDefaultsFactory.make()
     let manager = QuickAccessManager.shared

@@ -149,10 +149,13 @@ In **Settings → Shortcuts → Quick Access**, set **Shortcut activation** to *
 | Kind | Default | Key |
 | --- | --- | --- |
 | `aiPrompt` | ⌘K | `videoEditor.action.aiPrompt` (Ask AI — see [AI.md](AI.md#video-editor)) |
+| `copyFrame` | ⌃⌘C | `videoEditor.action.copyFrame` (see [Frame Grab](VIDEO_EDITOR.md#frame-grab)) |
+| `saveFrame` | ⌃⌘S | `videoEditor.action.saveFrame` |
+| `annotateFrame` | ⌃⌘A | `videoEditor.action.annotateFrame` |
 
 - Disable set: `shortcuts.disabledVideoEditorActionShortcuts`. A cleared binding persists the `"null"` sentinel.
 - Matched in `VideoEditorWindow.performKeyEquivalent` (exact key + modifiers via `ShortcutConfig.matches(event:)`) ahead of SwiftUI, so it also toggles the prompt while its field has the caret.
-- Validation (`validateVideoEditorActionShortcut`): rejects the editor's fixed combos (`VideoEditorShortcutManager.reservedShortcuts`: ⌘Z, ⇧⌘Z, ⌘S, ⌘U, ⌘B, ⌘=, ⌘-, ⌘0, ⌘C/V/X/A, ⌘W/Q/M/H, ⌘,) and enabled global shortcuts (swap offered). Annotate keys may be reused: the two windows are never key at once. Setting a global shortcut to the Video Editor binding is rejected the other way round ("Already used by … in Video Editor").
+- Validation (`validateVideoEditorActionShortcut`): rejects the editor's fixed combos (`VideoEditorShortcutManager.reservedShortcuts`: ⌘Z, ⇧⌘Z, ⌘S, ⇧⌘S, ⌘E, ⌘O, ⌘D, ⌘U, ⌘B, ⌘=, ⌘-, ⌘0, ⌘C/V/X/A, ⌘W/Q/M/H, ⌘,) and enabled global shortcuts (swap offered). Annotate keys may be reused: the two windows are never key at once. Setting a global shortcut to the Video Editor binding is rejected the other way round ("Already used by … in Video Editor").
 - Fixed editor keys (not remappable) are listed in [VIDEO_EDITOR.md](VIDEO_EDITOR.md#editor-shortcuts-video-only).
 
 ## Automation shortcuts

@@ -108,7 +108,7 @@ enum ShortcutOverlayContentBuilder {
           let shortcut = videoEditor.shortcut(for: kind)
           return ShortcutOverlayItem(
             id: "video-editor-action-\(kind.rawValue)",
-            icon: "sparkles",
+            icon: kind.icon,
             title: kind.displayName,
             subtitle: L10n.ShortcutOverlay.insideVideoEditor,
             isEnabled: videoEditor.isActionShortcutEnabled(for: kind),
