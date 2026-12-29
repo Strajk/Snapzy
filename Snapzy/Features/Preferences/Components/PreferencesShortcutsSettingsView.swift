@@ -49,6 +49,7 @@ struct ShortcutsSettingsView: View {
   @State private var translateAreaShortcut: ShortcutConfig?
   @State private var aiPromptShortcut: ShortcutConfig?
   @State private var videoEditorAIPromptShortcut: ShortcutConfig?
+  @State private var videoEditorFrameShortcuts = VideoEditorShortcutManager.shared.frameShortcuts
   @State private var videoEditorActionEnabled: [VideoEditorActionShortcutKind: Bool]
   @State private var videoEditorActionValidationIssues: [VideoEditorActionShortcutKind: ShortcutValidationIssue] = [:]
   @State private var globalShortcutEnabled: [GlobalShortcutKind: Bool]
@@ -831,6 +832,22 @@ struct ShortcutsSettingsView: View {
       onSwap: swapAction(for: .videoEditorAction(.aiPrompt)),
       onShortcutChanged: { handleVideoEditorActionShortcutChange($0, for: .aiPrompt) }
     )
+    videoEditorFrameRow(.copyFrame, description: L10n.VideoFrame.copyDescription)
+    videoEditorFrameRow(.saveFrame, description: L10n.VideoFrame.saveDescription)
+    videoEditorFrameRow(.annotateFrame, description: L10n.VideoFrame.annotateDescription)
+  }
+
+  private func videoEditorFrameRow(_ kind: VideoEditorActionShortcutKind, description: String) -> some View {
+    ShortcutRecorderView(
+      label: kind.displayName,
+      description: description,
+      shortcut: $videoEditorFrameShortcuts[kind],
+      defaultShortcut: VideoEditorShortcutManager.defaultShortcut(for: kind),
+      isEnabled: videoEditorActionEnabledBinding(for: kind),
+      validationIssue: videoEditorActionValidationIssues[kind],
+      onSwap: swapAction(for: .videoEditorAction(kind)),
+      onShortcutChanged: { handleVideoEditorActionShortcutChange($0, for: kind) }
+    )
   }
 
   @ViewBuilder
@@ -1068,6 +1085,7 @@ struct ShortcutsSettingsView: View {
       videoEditorActionValidationIssues.removeValue(forKey: kind)
     }
     videoEditorManager.resetToDefaults()
+    videoEditorFrameShortcuts = videoEditorManager.frameShortcuts
   }
 
   private func resetAnnotateToolKeysSection() {
@@ -1438,6 +1456,8 @@ struct ShortcutsSettingsView: View {
       switch kind {
       case .aiPrompt:
         videoEditorAIPromptShortcut = config
+      case .copyFrame, .saveFrame, .annotateFrame:
+        videoEditorFrameShortcuts[kind] = config
       }
       videoEditorManager.setShortcut(config, for: kind)
       return true

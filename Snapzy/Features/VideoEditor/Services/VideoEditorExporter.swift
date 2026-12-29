@@ -145,50 +145,8 @@ enum VideoEditorExporter {
     }
 
     // Apply custom dimensions if not using original size
-    if state.exportSettings.dimensionPreset != .original {
-      let targetSize = state.exportSettings.exportSize(from: state.naturalSize)
-
-      // Get video track for composition
-      if let videoTrack = try await state.asset.loadTracks(withMediaType: .video).first {
-        let sourceFrameDuration = try await sourceFrameDuration(for: videoTrack)
-        let videoComposition = AVMutableVideoComposition()
-        videoComposition.renderSize = targetSize
-        videoComposition.frameDuration = sourceFrameDuration
-
-        // Create layer instruction for scaling
-        let instruction = AVMutableVideoCompositionInstruction()
-        instruction.timeRange = timeRange
-
-        let layerInstruction = AVMutableVideoCompositionLayerInstruction(assetTrack: videoTrack)
-        let fittedRect = state.exportSettings.videoContentRect(from: state.naturalSize)
-        let scaleTransform = CGAffineTransform(
-          scaleX: fittedRect.width / state.naturalSize.width,
-          y: fittedRect.height / state.naturalSize.height
-        )
-        let centerTransform = CGAffineTransform(
-          translationX: fittedRect.origin.x,
-          y: fittedRect.origin.y
-        )
-
-        // Apply preferred transform first, then scale, then center
-        let preferredTransform = try await videoTrack.load(.preferredTransform)
-        layerInstruction.setTransform(
-          preferredTransform.concatenating(scaleTransform).concatenating(centerTransform),
-          at: .zero
-        )
-
-        instruction.layerInstructions = [layerInstruction]
-        videoComposition.instructions = [instruction]
-
-        exportSession.videoComposition = videoComposition
-        print("📹 [Export] Applied custom dimensions: \(targetSize)")
-        DiagnosticLogger.shared.log(
-          .debug,
-          .export,
-          "Applied custom dimensions",
-          context: ["size": "\(Int(targetSize.width))x\(Int(targetSize.height))"]
-        )
-      }
+    if let videoComposition = try await makeScalingComposition(for: state, timeRange: timeRange) {
+      exportSession.videoComposition = videoComposition
     }
 
     // Start progress monitoring
@@ -233,19 +191,68 @@ enum VideoEditorExporter {
     )
   }
 
-  /// Export with zoom effects applied
-  private static func exportWithZooms(
-    state: VideoEditorExportSnapshot,
-    to outputURL: URL,
-    progress: @escaping (Float) -> Void
-  ) async throws {
-    DiagnosticLogger.shared.log(.info, .export, "Zoom export started", context: [
-      "zoomSegments": "\(state.zoomSegments.count)",
-      "trim": "\(String(format: "%.1f", CMTimeGetSeconds(state.trimStart)))s-\(String(format: "%.1f", CMTimeGetSeconds(state.trimEnd)))s",
-      "size": "\(Int(state.naturalSize.width))x\(Int(state.naturalSize.height))",
-    ])
-    print("🔍 [ZoomExport] Starting export with zooms")
-    print("🔍 [ZoomExport] Output URL: \(outputURL)")
+  /// Scales the untouched source to custom dimensions; `nil` at the original size.
+  static func makeScalingComposition(
+    for state: VideoEditorExportSnapshot,
+    timeRange: CMTimeRange
+  ) async throws -> AVMutableVideoComposition? {
+    guard state.exportSettings.dimensionPreset != .original,
+          let videoTrack = try await state.asset.loadTracks(withMediaType: .video).first
+    else { return nil }
+    let targetSize = state.exportSettings.exportSize(from: state.naturalSize)
+    let videoComposition = AVMutableVideoComposition()
+    videoComposition.renderSize = targetSize
+    videoComposition.frameDuration = try await sourceFrameDuration(for: videoTrack)
+
+    // Create layer instruction for scaling
+    let instruction = AVMutableVideoCompositionInstruction()
+    instruction.timeRange = timeRange
+
+    let layerInstruction = AVMutableVideoCompositionLayerInstruction(assetTrack: videoTrack)
+    let fittedRect = state.exportSettings.videoContentRect(from: state.naturalSize)
+    let scaleTransform = CGAffineTransform(
+      scaleX: fittedRect.width / state.naturalSize.width,
+      y: fittedRect.height / state.naturalSize.height
+    )
+    let centerTransform = CGAffineTransform(
+      translationX: fittedRect.origin.x,
+      y: fittedRect.origin.y
+    )
+
+    // Apply preferred transform first, then scale, then center
+    let preferredTransform = try await videoTrack.load(.preferredTransform)
+    layerInstruction.setTransform(
+      preferredTransform.concatenating(scaleTransform).concatenating(centerTransform),
+      at: .zero
+    )
+
+    instruction.layerInstructions = [layerInstruction]
+    videoComposition.instructions = [instruction]
+    print("📹 [Export] Applied custom dimensions: \(targetSize)")
+    DiagnosticLogger.shared.log(
+      .debug,
+      .export,
+      "Applied custom dimensions",
+      context: ["size": "\(Int(targetSize.width))x\(Int(targetSize.height))"]
+    )
+    return videoComposition
+  }
+
+  /// What an edited export renders from, before encoding. `VideoEditorFrameRenderer` reads single
+  /// frames from the same build, so a grabbed frame cannot drift from the exported video.
+  struct RenderComposition {
+    let composition: AVMutableComposition
+    let videoComposition: AVMutableVideoComposition
+    let audioMix: AVMutableAudioMix?
+    let timeRange: CMTimeRange
+    /// Tracks holding the clips (not the camera sidecar).
+    let clipTracks: [AVMutableCompositionTrack]
+    /// Click sound lane the composition reads; the caller deletes it when done.
+    let temporaryAudioURL: URL?
+  }
+
+  /// Build the composition for an export with zooms or any other edit.
+  static func makeRenderComposition(for state: VideoEditorExportSnapshot) async throws -> RenderComposition {
     print("🔍 [ZoomExport] Video duration: \(CMTimeGetSeconds(state.duration))s")
     print("🔍 [ZoomExport] Trim START: \(CMTimeGetSeconds(state.trimStart))s")
     print("🔍 [ZoomExport] Trim END: \(CMTimeGetSeconds(state.trimEnd))s")
@@ -662,8 +669,9 @@ enum VideoEditorExporter {
     )
     let cameraTrackID = try await addCameraTrack(to: composition, state: state, clips: clips, speedMap: speedMap)
     let clickLaneURL = try addClickSoundLane(to: composition, state: state)
+    var handsOverClickLane = false
     defer {
-      if let clickLaneURL {
+      if let clickLaneURL, !handsOverClickLane {
         try? FileManager.default.removeItem(at: clickLaneURL)
       }
     }
@@ -789,9 +797,41 @@ enum VideoEditorExporter {
       throw error
     }
 
+    handsOverClickLane = true
+    return RenderComposition(
+      composition: composition,
+      videoComposition: videoComposition,
+      audioMix: audioMix,
+      timeRange: compositionTimeRange,
+      clipTracks: [compositionVideoTrack] + (secondaryVideoTrack.map { [$0] } ?? []),
+      temporaryAudioURL: clickLaneURL
+    )
+  }
+
+  /// Export with zoom effects applied
+  private static func exportWithZooms(
+    state: VideoEditorExportSnapshot,
+    to outputURL: URL,
+    progress: @escaping (Float) -> Void
+  ) async throws {
+    DiagnosticLogger.shared.log(.info, .export, "Zoom export started", context: [
+      "zoomSegments": "\(state.zoomSegments.count)",
+      "trim": "\(String(format: "%.1f", CMTimeGetSeconds(state.trimStart)))s-\(String(format: "%.1f", CMTimeGetSeconds(state.trimEnd)))s",
+      "size": "\(Int(state.naturalSize.width))x\(Int(state.naturalSize.height))",
+    ])
+    print("🔍 [ZoomExport] Starting export with zooms")
+    print("🔍 [ZoomExport] Output URL: \(outputURL)")
+
+    let render = try await makeRenderComposition(for: state)
+    defer {
+      if let url = render.temporaryAudioURL {
+        try? FileManager.default.removeItem(at: url)
+      }
+    }
+
     // Export with video composition
     guard let exportSession = AVAssetExportSession(
-      asset: composition,
+      asset: render.composition,
       presetName: state.exportSettings.quality.exportPreset
     ) else {
       print("❌ [ZoomExport] ERROR: Failed to create export session")
@@ -804,9 +844,9 @@ enum VideoEditorExporter {
     try? FileManager.default.removeItem(at: outputURL)
     exportSession.outputURL = outputURL
     exportSession.outputFileType = outputFileType(for: state.fileExtension)
-    exportSession.timeRange = compositionTimeRange
-    exportSession.videoComposition = videoComposition
-    if let audioMix {
+    exportSession.timeRange = render.timeRange
+    exportSession.videoComposition = render.videoComposition
+    if let audioMix = render.audioMix {
       exportSession.audioMix = audioMix
     }
     print(

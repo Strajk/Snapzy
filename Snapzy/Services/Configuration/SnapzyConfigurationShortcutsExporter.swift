@@ -237,6 +237,9 @@ extension VideoEditorActionShortcutKind {
   var configKey: String {
     switch self {
     case .aiPrompt: return "ai_prompt"
+    case .copyFrame: return "copy_frame"
+    case .saveFrame: return "save_frame"
+    case .annotateFrame: return "annotate_frame"
     }
   }
 }

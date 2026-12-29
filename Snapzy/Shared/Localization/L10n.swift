@@ -64,6 +64,7 @@ nonisolated enum L10n {
     ("video-editor.", "VideoEditor"),
     ("video-editor-timeline.", "VideoEditor"),
     ("video-export.", "VideoEditor"),
+    ("video-frame.", "VideoFrame"),
     ("zoom-compositor.", "VideoEditor"),
     ("cloud-expire.", "Cloud"),
     ("cloud-operation.", "Cloud"),
@@ -4855,7 +4856,7 @@ nonisolated enum L10n {
 
     static let videoEditorActionsPageDescription = string(
       "preferences-shortcuts.video-editor-actions-page-description",
-      defaultValue: "Open the AI prompt from the video editor.",
+      defaultValue: "Open the AI prompt, and copy, save, or annotate a frame.",
       comment: "Shortcuts overview card subtitle for Video Editor actions"
     )
 

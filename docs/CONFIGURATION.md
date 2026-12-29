@@ -368,6 +368,11 @@ enabled = true
 key = "k"
 modifiers = ["command"]
 
+[shortcuts.video_editor.copy_frame]
+enabled = true
+key = "c"
+modifiers = ["command", "control"]
+
 [shortcuts.quick_access.edit_latest_capture]
 enabled = false
 key = "return"
@@ -406,8 +411,9 @@ must be distinct from every action binding. See [Quick Access shortcuts](SHORTCU
 as is `fn`. `key = ""` clears a binding. Named keys accept either the exported symbol
 or a readable word (`"delete"`/`"⌫"`, `"return"`/`"↩"`, `"esc"`/`"⎋"`, `"tab"`, arrows).
 
-`shortcuts.video_editor.ai_prompt` is the Video Editor's Ask AI shortcut. It needs a
-modifier, and the editor's built-in combos (`⌘Z`, `⇧⌘Z`, `⌘S`, `⌘U`, `⌘B`, `⌘=`, `⌘-`,
+`shortcuts.video_editor.ai_prompt` is the Video Editor's Ask AI shortcut; `copy_frame`,
+`save_frame` and `annotate_frame` act on the frame under the playhead. Each needs a
+modifier, and the editor's built-in combos (`⌘Z`, `⇧⌘Z`, `⌘S`, `⇧⌘S`, `⌘E`, `⌘O`, `⌘D`, `⌘U`, `⌘B`, `⌘=`, `⌘-`,
 `⌘0`, `⌘C`/`⌘V`/`⌘X`/`⌘A`, `⌘W`/`⌘Q`/`⌘M`/`⌘H`/`⌘,`) are rejected on import. `key = ""`
 clears it; `enabled = false` turns it off without losing the binding. Import does not
 check global hotkeys (same as Annotate actions): an enabled global shortcut with the same

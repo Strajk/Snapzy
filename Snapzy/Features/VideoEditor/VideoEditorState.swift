@@ -1441,6 +1441,9 @@ final class VideoEditorState: ObservableObject {
     return agent
   }
 
+  /// Copy / Save / Annotate Frame.
+  private(set) lazy var frameGrabber = VideoEditorFrameGrabController(state: self)
+
   private var initialZoomSegments: [ZoomSegment] = []
   private var initialSpeedSegments: [SpeedSegment] = []
   private var initialClips: [TimelineClip] = []
@@ -5796,6 +5799,7 @@ final class VideoEditorState: ObservableObject {
 
   func cancelPendingPerformanceWork() {
     isPerformanceWorkClosed = true
+    frameGrabber.cancel()
     frameExtractionToken.cancel()
     clipThumbnailCache.close()
     audioWaveformCache.close()

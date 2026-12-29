@@ -8,6 +8,7 @@ Post-capture routing is everything that happens after a capture file exists: des
 - Batch screenshots (multi-display fullscreen) call `handleScreenshotCaptures(urls:)` directly from the capture flow instead of the publisher.
 - Recordings: `RecordingCoordinator` calls `handleVideoCapture(url:)` after the writer finishes and the file is moved to its destination; the GIF flow calls `handleVideoCapture(url:skipQuickAccess: true)` after conversion because the placeholder card was already inserted. See [`RECORDING.md`](RECORDING.md).
 - **OCR exception**: Capture Text is the only capture path that writes no file — recognized text/QR payloads go straight to the pasteboard as plain text, so no post-capture routing runs. See [`CAPTURE.md`](CAPTURE.md).
+- Video Editor frames are saved with `emitCompletion: false`, then `VideoEditorFrameDelivery` calls `handleScreenshotCapture(url:)` itself, because Annotate Frame needs the resulting Quick Access item. Copy Frame only fills the clipboard: no card, no History record. See [`VIDEO_EDITOR.md`](VIDEO_EDITOR.md#frame-grab).
 - Scrolling capture saves through `saveProcessedImage`, so it enters routing through the same publisher as any screenshot. See [`SCROLLING_CAPTURE.md`](SCROLLING_CAPTURE.md).
 
 ## Routing
