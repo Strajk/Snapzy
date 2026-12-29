@@ -122,7 +122,7 @@ private enum VideoControlsLayoutStyle {
 }
 
 private enum VideoControlsPart: Hashable {
-  case leftCore, leftExtras, leadingFrame, status, snap, zoom, trailingFrame
+  case leftCore, leftExtras, leadingFrame, status, snap, frameGrab, zoom, trailingFrame
 }
 
 /// The one rule the status badges are shown under: their group has to fit the width the trailing
@@ -317,6 +317,26 @@ private struct VideoControlsBar: View, Equatable {
     )
   }
 
+  /// First claim on the room beside the zoom cluster; its shortcuts keep working without it.
+  private var showsFrameControl: Bool {
+    guard !inputs.isGIF else { return false }
+    guard let trailing = partWidths[.trailingFrame],
+          let zoom = partWidths[.zoom],
+          let frameGrab = partWidths[.frameGrab]
+    else { return true }
+    return VideoControlsFitPolicy.showsStatus(
+      trailingWidth: trailing,
+      zoomWidth: zoom,
+      statusWidth: frameGrab,
+      badgeSpacing: controlsLayout.metadataSpacing
+    )
+  }
+
+  private var frameControlOccupied: CGFloat {
+    guard showsFrameControl, let width = partWidths[.frameGrab], width > 0 else { return 0 }
+    return controlsLayout.metadataSpacing + width
+  }
+
   private var showsSnapToggle: Bool {
     guard let trailing = partWidths[.trailingFrame],
           let zoom = partWidths[.zoom],
@@ -324,7 +344,7 @@ private struct VideoControlsBar: View, Equatable {
     else { return true }
     return VideoControlsFitPolicy.showsStatus(
       trailingWidth: trailing,
-      zoomWidth: zoom,
+      zoomWidth: zoom + frameControlOccupied,
       statusWidth: snap,
       badgeSpacing: controlsLayout.metadataSpacing
     )
@@ -345,7 +365,7 @@ private struct VideoControlsBar: View, Equatable {
     }
     return VideoControlsFitPolicy.showsStatus(
       trailingWidth: trailing,
-      zoomWidth: zoom + snapOccupied,
+      zoomWidth: zoom + frameControlOccupied + snapOccupied,
       statusWidth: status,
       badgeSpacing: controlsLayout.metadataSpacing
     )
@@ -577,11 +597,21 @@ private struct VideoControlsBar: View, Equatable {
           .frame(minWidth: 0, alignment: .trailing)
       }
 
+      if showsFrameControl {
+        frameControl
+          .fixedSize(horizontal: true, vertical: false)
+          .measureVideoControlsPart(.frameGrab)
+          .padding(.trailing, controlsLayout.metadataSpacing)
+          .fixedSize(horizontal: true, vertical: false)
+          .frame(minWidth: 0, alignment: .trailing)
+      }
+
       // Timeline zoom cluster lives with the other transport controls so it
       // never occludes the ruler or tracks underneath it.
       TimelineZoomControls(viewport: state.timelineViewport) { [playbackState] in
         CMTimeGetSeconds(playbackState.currentTime)
       }
+      .videoFrameProgress(state.frameGrabber, isActive: !showsFrameControl)
       .fixedSize(horizontal: true, vertical: false)
       .measureVideoControlsPart(.zoom)
     }
@@ -596,6 +626,13 @@ private struct VideoControlsBar: View, Equatable {
             .measureVideoControlsPart(.status)
             .allowsHitTesting(false)
         }
+        if !showsFrameControl, !inputs.isGIF {
+          frameControl
+            .fixedSize(horizontal: true, vertical: false)
+            .hidden()
+            .measureVideoControlsPart(.frameGrab)
+            .allowsHitTesting(false)
+        }
         if !showsSnapToggle {
           snapTogglePill
             .fixedSize(horizontal: true, vertical: false)
@@ -604,6 +641,12 @@ private struct VideoControlsBar: View, Equatable {
             .allowsHitTesting(false)
         }
       }
+    }
+  }
+
+  private var frameControl: some View {
+    VideoEditorFrameControl(grabber: state.frameGrabber) { [state] in
+      if state.isPlaying { state.pause() }
     }
   }
 

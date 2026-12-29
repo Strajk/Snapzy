@@ -421,6 +421,21 @@ extension VideoEditorActionShortcutKind {
     switch self {
     case .aiPrompt:
       return L10n.VideoEditorAI.askHelp
+    case .copyFrame:
+      return L10n.VideoFrame.copy
+    case .saveFrame:
+      return L10n.VideoFrame.save
+    case .annotateFrame:
+      return L10n.VideoFrame.annotate
+    }
+  }
+
+  var icon: String {
+    switch self {
+    case .aiPrompt: return "sparkles"
+    case .copyFrame: return "doc.on.doc"
+    case .saveFrame: return "square.and.arrow.down"
+    case .annotateFrame: return "pencil.and.outline"
     }
   }
 }

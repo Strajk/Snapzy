@@ -333,6 +333,9 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
       agent.handleShortcut(isFieldEditing: PromptTextField.isEditing(in: window))
       return true
     }
+    (window as? VideoEditorWindow)?.onFrameShortcut = { [weak state] action in
+      state?.frameGrabber.perform(action) ?? false
+    }
     let hostingView = NSHostingView(rootView: mainView)
     // Only the minimum size is used (as the window's content minimum). The defaults also
     // measure the ideal and maximum size of the whole editor on every layout.
@@ -346,6 +349,7 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
     (window as? VideoEditorWindow)?.onSelectAllTrackItems = nil
     (window as? VideoEditorWindow)?.onTransportKey = nil
     (window as? VideoEditorWindow)?.onAIPromptShortcut = nil
+    (window as? VideoEditorWindow)?.onFrameShortcut = nil
     let emptyView = VideoEditorEmptyStateView { [weak self] url, originalURL in
       self?.onVideoLoaded?(url, originalURL)
     }

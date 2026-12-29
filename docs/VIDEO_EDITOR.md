@@ -284,6 +284,8 @@ Captions and Text Studio overlays share one font field, `VideoEditorFontPickerFi
 | `exportSettings.audioMode == .mute` (no effects) | `exportVideoOnly` |
 | Otherwise | `exportStandard` |
 
+`exportWithZooms` encodes what `makeRenderComposition` returns (composition, video composition, audio mix), and `exportStandard` scales with `makeScalingComposition`. [Frame grabs](#frame-grab) render from the same two, so there is one renderer to keep right.
+
 - Composition build is one pass over `state.clips`: each clip contributes its active source window from its own asset at the running playable-sequence cursor. Trimmed-out slot edges are not exported; speed spans then scale the compact composition in place. A clip with no video track still inserts an empty range so later clips keep their playable slots.
 - Audio walks the same sequence per source audio track (mic / system / …). Inserted-clip audio rides lane 0; the other lanes get `insertEmptyTimeRange` for that span so every lane stays aligned.
 - Zoom segments are remapped structural timeline → playable sequence → output. Auto-focus paths separately remap source samples into the hosting primary placements; inserted clip spans hold the last camera center instead of interpolating unrelated source samples, then `scaledPath` applies speed. A zoom whose range has no active material is dropped entirely.
@@ -294,6 +296,19 @@ Captions and Text Studio overlays share one font field, `VideoEditorFontPickerFi
   - In-place edits re-copy the edited recording when copy-after-capture is enabled and mark an existing linked cloud upload stale. A failed commit leaves the editor and current file in place.
   - Save as copy: `_trimmed` suffix suggestion (`generateCopyFilename`, counter on collision) + `NSSavePanel`.
 - After a successful saved-file export, `offerPostExportUpload` offers a cloud upload — gated by `CloudManager.shared.isConfigured` **and** `QuickAccessActionConfigurationStore.shared.isEnabled(.uploadToCloud)`. Temporary in-place commits do not offer promotion/upload; the Quick Access card remains the owner of the later save/upload actions. Accepting an offered upload uses `CloudManager.upload`, copies the public URL to the pasteboard, and syncs the cloud URL back to the linked Quick Access item.
+
+## Frame Grab
+
+The camera button beside the timeline zoom controls (`VideoEditorFrameControl`) opens **Copy Frame**, **Save Frame** and **Annotate Frame** for the frame under the playhead. The picture is the displayed frame at full export resolution, with everything Export would draw.
+
+- **Which frame.** `VideoEditorState.frameTargetAtPlayhead()` pauses playback and names the frame as *clip + source time* (or *output time* in the speed preview and over black). Once the player is parked at the playhead, its own time decides: the playhead is rounded to 1/600 s and trails a playing video, enough to land on a neighbour.
+- **Where the export plays it.** `VideoEditorFrameRenderer` finds the source time in the segments of the built composition. Calculated output time is not enough: each clip length is rounded to 1/600 s when inserted, so many cuts drift by whole frames. The generator has zero tolerance both ways.
+- **Plain exports** (no composition) read the source file directly, because that export does not run the compositor either.
+- **Black screen** (a gap, or audio past the last clip) saves a black frame, as exported.
+- **After rendering** (`VideoEditorFrameDelivery`) the picture goes through the screenshot encoder and pipeline: format, naming template, sRGB, default after-capture automation, Quick Access, History. Save always writes to the export folder unless "Ask where to save" is on. Annotate opens the picture as a new capture. See [POST_CAPTURE.md](POST_CAPTURE.md#trigger-wiring).
+- **One at a time** (`VideoEditorFrameGrabController`): further triggers are ignored while one runs. After 0.25 s the button turns into a spinner with a cancel button (Esc). Cancelling is possible until the file is being written. Failures show a toast. Nothing touches the edit, its undo stack or its unsaved state.
+- When the controls bar is too narrow, the snap chip and status badges give way first, then this button. The shortcuts keep working, and a slow frame shows its progress in place of the zoom controls.
+- GIFs have no playhead: the control is not there and the shortcuts pass through. The same applies to the shortcuts while an export runs.
 
 ## GIF Editing
 
@@ -354,9 +369,10 @@ Two layouts, picked in Settings → AI → Video Editor: **Sidebar** (default), 
 | Timeline zoom in/out/fit | `⌘=` / `⌘-` / `⌘0` |
 | Cloud upload | `⌘U` |
 | AI prompt (open / refocus / close) | `⌘K` — configurable (Settings → Shortcuts → Video Editor Actions, `shortcuts.video_editor.ai_prompt`) |
+| Copy / Save / Annotate Frame | `⌃⌘C` / `⌃⌘S` / `⌃⌘A`, configurable (same place, `shortcuts.video_editor.copy_frame`, `save_frame`, `annotate_frame`) |
 
 - The single-key shortcuts (Z, S, ⌫, I, O) are off while the AI prompt is open, so typing never edits the timeline. Close the prompt (Esc / ⌘K) to use them again.
-- The AI prompt shortcut cannot take a built-in editor combo (⌘Z, ⇧⌘Z, ⌘S, ⌘U, ⌘B, ⌘=, ⌘-, ⌘0, ⌘C/V/X/A, ⌘W/Q/M/H, ⌘,) or an enabled global hotkey; see [SHORTCUTS.md](SHORTCUTS.md#video-editor-shortcuts).
+- Configurable shortcuts cannot take a built-in editor combo (⌘Z, ⇧⌘Z, ⌘S, ⇧⌘S, ⌘E, ⌘O, ⌘D, ⌘U, ⌘B, ⌘=, ⌘-, ⌘0, ⌘C/V/X/A, ⌘W/Q/M/H, ⌘,) or an enabled global hotkey; see [SHORTCUTS.md](SHORTCUTS.md#video-editor-shortcuts).
 
 ## Bottom Bar (HEAD)
 
@@ -381,6 +397,7 @@ Two layouts, picked in Settings → AI → Video Editor: **Sidebar** (default), 
 | `Snapzy/Features/VideoEditor/Services/VideoEditorAutoFocusEngine.swift` | Smart Camera path reconstruction from `RecordingMetadata` |
 | `Snapzy/Features/VideoEditor/Services/VideoEditorZoomCalculator.swift` | Per-frame zoom progress/crop math, easing, transition clamps |
 | `Snapzy/Features/VideoEditor/Services/VideoEditorExporter.swift` | Export routing, composition build, replace/copy, audio normalization |
+| `Snapzy/Features/VideoEditor/Services/VideoEditorFrameRenderer.swift`, `VideoEditorFrameGrabController.swift`, `VideoEditorFrameDelivery.swift`, `Components/VideoEditorFrameControl.swift` | Frame grab: exact frame from the export composition, run/cancel state, hand-off to the screenshot pipeline, button |
 | `Snapzy/Features/VideoEditor/Services/VideoEditorSessionStore.swift` | Private source snapshots, sidecar validation, package moves, and cleanup |
 | `Snapzy/Features/VideoEditor/Services/VideoEditorZoomCompositor.swift` | Custom `AVVideoCompositing` per-frame zoom/background renderer; Studio hooks `compositeSourceSpaceLayers` (before zoom) / `compositeCanvasSpaceLayers` (after background); explicit screen track + auxiliary (camera) track IDs |
 | `Snapzy/Features/VideoEditor/Models/VideoEditorStudioRecipe.swift` | Sendable Studio layer recipe (cursor/camera/captions) carried by the compositor instruction; empty ⇒ no behaviour change |
@@ -401,7 +418,7 @@ Two layouts, picked in Settings → AI → Video Editor: **Sidebar** (default), 
 | `Snapzy/Features/VideoEditor/Agent/` | AI prompt: toolbox, tool catalog, controller, analyzer, vision/OCR, transcriber, Apple Intelligence tools (see [AI.md](AI.md#source-map)) |
 | `Snapzy/Features/VideoEditor/Components/VideoEditorAIPanelView.swift` | AI assistant right sidebar: transcript, edit steps, quick actions, composer |
 | `Snapzy/Features/VideoEditor/Components/VideoEditorAIDockView.swift` | AI floating dock layout: orb, prompt row, quick-action chips, result pill |
-| `Snapzy/Features/VideoEditor/Services/VideoEditorShortcutManager.swift` | Configurable editor action shortcuts (AI prompt) and reserved editor combos |
+| `Snapzy/Features/VideoEditor/Services/VideoEditorShortcutManager.swift` | Configurable editor action shortcuts (AI prompt, frame grab) and reserved editor combos |
 | `Snapzy/Services/Capture/RecordingMetadata.swift` | Metadata consumed by Follow Mouse and multitrack audio |
 
 ## Related docs

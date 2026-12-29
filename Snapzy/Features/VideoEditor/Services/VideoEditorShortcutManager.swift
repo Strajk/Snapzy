@@ -12,6 +12,9 @@ import Foundation
 
 enum VideoEditorActionShortcutKind: String, CaseIterable, Codable {
   case aiPrompt
+  case copyFrame
+  case saveFrame
+  case annotateFrame
 }
 
 @MainActor
@@ -25,6 +28,21 @@ final class VideoEditorShortcutManager: ObservableObject {
     modifiers: UInt32(cmdKey)
   )
 
+  /// ⌃⌘ with the first letter: free in the editor, the menus and the global defaults. ⇧⌘C / ⇧⌘S /
+  /// ⇧⌘A would be more usual, but Save Project As and Open Annotate own two of them.
+  static let defaultCopyFrame = ShortcutConfig(
+    keyCode: UInt32(kVK_ANSI_C),
+    modifiers: UInt32(cmdKey | controlKey)
+  )
+  static let defaultSaveFrame = ShortcutConfig(
+    keyCode: UInt32(kVK_ANSI_S),
+    modifiers: UInt32(cmdKey | controlKey)
+  )
+  static let defaultAnnotateFrame = ShortcutConfig(
+    keyCode: UInt32(kVK_ANSI_A),
+    modifiers: UInt32(cmdKey | controlKey)
+  )
+
   /// Fixed combos the Video Editor (or the standard Edit/Window menu) already owns. A
   /// configurable action may not take one: it is matched before SwiftUI sees the key.
   static let reservedShortcuts: [ShortcutConfig] = {
@@ -34,6 +52,10 @@ final class VideoEditorShortcutManager: ObservableObject {
       (kVK_ANSI_Z, command),        // Undo
       (kVK_ANSI_Z, commandShift),   // Redo
       (kVK_ANSI_S, command),        // Save
+      (kVK_ANSI_S, commandShift),   // Save project as
+      (kVK_ANSI_E, command),        // Export copy
+      (kVK_ANSI_O, command),        // Open
+      (kVK_ANSI_D, command),        // Duplicate
       (kVK_ANSI_U, command),        // Cloud upload
       (kVK_ANSI_B, command),        // Toggle sidebar
       (kVK_ANSI_Equal, command),    // Timeline zoom in
@@ -53,6 +75,8 @@ final class VideoEditorShortcutManager: ObservableObject {
   }()
 
   @Published private(set) var aiPromptShortcut: ShortcutConfig?
+  /// Copy / Save / Annotate Frame; a missing entry is a cleared binding.
+  @Published private(set) var frameShortcuts: [VideoEditorActionShortcutKind: ShortcutConfig] = [:]
   @Published private(set) var disabledActionShortcuts: Set<VideoEditorActionShortcutKind> = []
 
   private let aiPromptKey = "videoEditor.action.aiPrompt"
@@ -64,7 +88,17 @@ final class VideoEditorShortcutManager: ObservableObject {
   init(defaults: UserDefaults = .standard) {
     self.defaults = defaults
     aiPromptShortcut = loadShortcut(forKey: aiPromptKey, defaultValue: Self.defaultAIPrompt)
+    for action in VideoEditorFrameAction.allCases {
+      let kind = action.shortcutKind
+      frameShortcuts[kind] = loadShortcut(
+        forKey: Self.frameKey(for: kind), defaultValue: Self.defaultShortcut(for: kind)
+      )
+    }
     loadDisabledActionShortcuts()
+  }
+
+  private static func frameKey(for kind: VideoEditorActionShortcutKind) -> String {
+    "videoEditor.action.\(kind.rawValue)"
   }
 
   /// Explicit and nonisolated: the synthesized main-actor deinit hops through the
@@ -76,12 +110,16 @@ final class VideoEditorShortcutManager: ObservableObject {
   static func defaultShortcut(for kind: VideoEditorActionShortcutKind) -> ShortcutConfig? {
     switch kind {
     case .aiPrompt: return defaultAIPrompt
+    case .copyFrame: return defaultCopyFrame
+    case .saveFrame: return defaultSaveFrame
+    case .annotateFrame: return defaultAnnotateFrame
     }
   }
 
   func shortcut(for kind: VideoEditorActionShortcutKind) -> ShortcutConfig? {
     switch kind {
     case .aiPrompt: return aiPromptShortcut
+    case .copyFrame, .saveFrame, .annotateFrame: return frameShortcuts[kind]
     }
   }
 
@@ -113,6 +151,9 @@ final class VideoEditorShortcutManager: ObservableObject {
     case .aiPrompt:
       aiPromptShortcut = config
       saveShortcut(config, forKey: aiPromptKey)
+    case .copyFrame, .saveFrame, .annotateFrame:
+      frameShortcuts[kind] = config
+      saveShortcut(config, forKey: Self.frameKey(for: kind))
     }
   }
 
