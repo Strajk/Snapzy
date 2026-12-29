@@ -30,7 +30,7 @@ Default slots (`QuickAccessActionSlot.defaultAssignments`): centerTop copy, cent
 | --- | --- |
 | `copy` | Runs the `copyFile` automation step (or copies the cloud link as text when the card has one) through `QuickAccessActionPerformer`, then dismisses; temp file kept on disk for paste-time reads (orphans cleaned next launch) |
 | `saveOrOpen` | Temp: `TempCaptureManager.saveToExportLocation` (via `moveTempCapture`) move + history path update + annotation/video-editor sidecar move, then reveal in Finder unless Open in Finder After Saving is off (`quickAccess.openInFinderAfterSave`). Saved: reveal in Finder |
-| `dismiss` | Card removed; temp file deleted unless a history record exists or the general pasteboard still references the file (#234 paste-integrity guard) |
+| `dismiss` | Card removed; temp file deleted (after the [reopen hold](#reopen-last-closed-card)) unless a history record exists or the general pasteboard still references the file (#234 paste-integrity guard) |
 | `delete` | Removes history record + annotation sidecar, deletes temp or trashes saved file, deletes recording metadata for videos |
 | `edit` | Opens Annotate (screenshots) or Video Editor (video/GIF); pauses countdown. Video Editor restores its persisted cut/zoom/speed recipe when available. Editor Save commits to the current file and leaves a temporary card available for this card's later Save action |
 | `uploadToCloud` | Runs the `upload` + `copyLink(url)` steps through `QuickAccessActionPerformer` (`CloudShareService.upload(fileURL:replacingKey:)`): sets the card's cloud link, copies the public link, deletes the old key on re-upload; gated by `CloudManager.isConfigured` |
@@ -90,6 +90,23 @@ A card can be tucked into the screen edge and stay an active item while it is ou
 - `autoDismissDelay` 3–30s, default 10; pause on hover `pauseCountdownOnHover` default on.
 - Countdown pauses while editing / GIF-converting / cloud-uploading, resumes when work finishes (`pauseCountdownForEditingItem` pauses the edited item + all newer items).
 - Pinned items bypass the countdown.
+
+## Reopen Last Closed Card
+
+Brings back the card that just disappeared, like reopening a closed browser tab. Global shortcut `reopenClosedCard` (unbound by default, Settings → Shortcuts → Quick Access), menu bar item in Tools, `snapzy://quick-access/reopen`. Repeating it walks back through the last 10 closed cards of this app session, newest first. Entry point: `QuickAccessManager.reopenLastClosedCardOrNotify()`; list: `QuickAccessClosedCardStore`.
+
+- **Recorded:** auto-close, swipe, dismiss, close after copy or drag, Save / Open in Finder, and eviction from a full stack. Turning Quick Access off clears the list.
+- **Not recorded:** a deliberate Delete from the card, Annotate or History. `forgetClosedCards(for:)` also removes an older entry for that file.
+- **Restored:** same card ID, thumbnail, cloud link, annotation / video session, fresh countdown. Never pinned or collapsed. Uploads, conversions and renames that finish while the card is closed are applied to the entry. If the file changed after the card closed, the thumbnail refreshes and the cloud link is marked stale.
+- **Skipped:** captures already visible as a card, and files that are missing, empty or unreadable. With nothing left, a toast says so; the menu item is disabled.
+- **Full stack:** the card evicted by a reopen goes to the end of the list. At the front it would be the next one reopened and older cards could never be reached.
+
+File lifetime:
+
+- When a dismiss would delete the temp file (History off or no record, not on the clipboard), the store holds it through `CaptureFileLifetime` instead. The hold ends after 10 minutes, when the entry falls off the list, on Clear Cache, or at quit; the file is then deleted under the same History and clipboard rules as a dismiss.
+- Held paths are listed in `quickAccess.closedCards.heldPaths` (internal, not exported), so the next launch deletes them after a crash.
+- Files that survive a dismiss anyway are not held; whoever keeps them decides when they go.
+- A card closed by copy or drag left its file for the receiving app. If it is reopened and closes again, the file is still kept until launch cleanup.
 
 ## Pin Windows
 

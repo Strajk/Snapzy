@@ -100,6 +100,8 @@ struct SnapzyDeepLinkHandler {
       }
     case .openHistory:
       HistoryFloatingManager.shared.toggle()
+    case .reopenClosedCard:
+      QuickAccessManager.shared.reopenLastClosedCardOrNotify()
     case .pickColor:
       screenCaptureViewModel.pickColor()
     case .measureScreen:
@@ -153,6 +155,7 @@ enum SnapzyDeepLinkAction: Equatable {
   case openVideoEditor
   case openCloudUploads
   case openHistory
+  case reopenClosedCard
   case pickColor
   case measureScreen
   case showShortcuts
@@ -215,6 +218,8 @@ enum SnapzyDeepLinkAction: Equatable {
       self = .openCloudUploads
     case "open/history", "history", "capture-history":
       self = .openHistory
+    case "quick-access/reopen", "reopen-closed-card", "reopen-last-closed-card":
+      self = .reopenClosedCard
     case "tools/pick-color", "pick-color", "color-picker":
       self = .pickColor
     case "tools/measure", "tools/ruler", "measure", "ruler", "screen-ruler", "measure-screen":
@@ -265,6 +270,7 @@ enum SnapzyDeepLinkAction: Equatable {
     case .openVideoEditor: return "openVideoEditor"
     case .openCloudUploads: return "openCloudUploads"
     case .openHistory: return "openHistory"
+    case .reopenClosedCard: return "reopenClosedCard"
     case .pickColor: return "pickColor"
     case .measureScreen: return "measureScreen"
     case .showShortcuts: return "showShortcuts"

@@ -39,6 +39,7 @@ struct ShortcutsSettingsView: View {
   @State private var measureScreenShortcut: ShortcutConfig?
   @State private var historyShortcut: ShortcutConfig?
   @State private var openEditorShortcut: ShortcutConfig?
+  @State private var reopenClosedCardShortcut: ShortcutConfig?
   @State private var openEditorShortcutEnabled: Bool
   @State private var copyAndCloseShortcut: ShortcutConfig?
   @State private var toggleSidebarShortcut: ShortcutConfig?
@@ -115,6 +116,9 @@ struct ShortcutsSettingsView: View {
     _pickColorShortcut = State(initialValue: KeyboardShortcutManager.shared.shortcut(for: .pickColor))
     _measureScreenShortcut = State(initialValue: KeyboardShortcutManager.shared.shortcut(for: .measureScreen))
     _historyShortcut = State(initialValue: KeyboardShortcutManager.shared.shortcut(for: .history))
+    _reopenClosedCardShortcut = State(
+      initialValue: KeyboardShortcutManager.shared.shortcut(for: .reopenClosedCard)
+    )
     _openEditorShortcut = State(initialValue: QuickAccessManager.shared.openEditorShortcut)
     _openEditorShortcutEnabled = State(initialValue: QuickAccessManager.shared.openEditorShortcutEnabled)
     _copyAndCloseShortcut = State(initialValue: AnnotateShortcutManager.shared.copyAndCloseShortcut)
@@ -725,6 +729,17 @@ struct ShortcutsSettingsView: View {
         return true
       }
     )
+
+    ShortcutRecorderView(
+      label: L10n.QuickAccessReopen.title,
+      description: L10n.QuickAccessReopen.shortcutDescription,
+      shortcut: $reopenClosedCardShortcut,
+      defaultShortcut: nil,
+      isEnabled: globalEnabledBinding(for: .reopenClosedCard),
+      validationIssue: globalValidationIssues[.reopenClosedCard],
+      onSwap: swapAction(for: .global(.reopenClosedCard)),
+      onShortcutChanged: { handleGlobalShortcutChange($0, for: .reopenClosedCard) }
+    )
   }
 
   @ViewBuilder
@@ -1031,6 +1046,11 @@ struct ShortcutsSettingsView: View {
     QuickAccessManager.shared.setOpenEditorShortcut(QuickAccessManager.defaultOpenEditorShortcut)
     openEditorShortcutEnabled = false
     QuickAccessManager.shared.openEditorShortcutEnabled = false
+    reopenClosedCardShortcut = nil
+    globalShortcutEnabled[.reopenClosedCard] = true
+    globalValidationIssues.removeValue(forKey: .reopenClosedCard)
+    manager.setShortcutEnabled(true, for: .reopenClosedCard)
+    manager.setReopenClosedCardShortcut(nil)
     QuickAccessActionShortcutStore.shared.resetToDefaults()
     quickAccessResetCount += 1
   }
@@ -1375,6 +1395,9 @@ struct ShortcutsSettingsView: View {
       case .screenMemory:
         screenMemoryShortcut = config
         manager.setScreenMemoryShortcut(config)
+      case .reopenClosedCard:
+        reopenClosedCardShortcut = config
+        manager.setReopenClosedCardShortcut(config)
       }
 
       if kind.isSystemConflictRelevant {

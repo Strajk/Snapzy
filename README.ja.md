@@ -216,6 +216,7 @@ Snapzy は `snapzy://` URL スキームを登録しているため、ランチ�
 | ビデオエディタを開く         | `snapzy://open/video-editor`       |
 | クラウドアップロードを開く   | `snapzy://open/cloud-uploads`      |
 | キャプチャ履歴を開く         | `snapzy://open/history`            |
+| 最後に閉じたカードを再表示   | `snapzy://quick-access/reopen`     |
 | カラーを取得                 | `snapzy://tools/pick-color`        |
 | 画面を測定                   | `snapzy://tools/measure`           |
 | ショートカットリストを表示   | `snapzy://show/shortcuts`          |

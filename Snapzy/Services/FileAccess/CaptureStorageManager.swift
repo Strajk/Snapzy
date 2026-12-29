@@ -143,6 +143,9 @@ final class CaptureStorageManager {
       throw CacheCleanupError.operationInProgress
     }
 
+    // Files held only for reopening are cache too: let go of them so the sweep is complete.
+    QuickAccessManager.shared.discardClosedCards()
+
     guard let protectedURLs = CaptureFileLifetime.shared.beginCacheCleanup() else {
       throw CacheCleanupError.operationInProgress
     }

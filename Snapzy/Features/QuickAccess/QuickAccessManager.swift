@@ -187,6 +187,9 @@ final class QuickAccessManager: ObservableObject {
   private var editingItemIds: Set<UUID> = []
   /// Tracks items doing async work, such as GIF conversion or cloud upload.
   private var activityHoldItemIds: Set<UUID> = []
+  private let closedCards = QuickAccessClosedCardStore()
+  /// Reopened cards whose file another app may still read (copied or dragged before).
+  private var sharedFileItemIds: Set<UUID> = []
   private let hoverShortcutRegistry = QuickAccessHoverShortcutRegistry()
   private var editHotKeyRef: EventHotKeyRef?
   private var editHotKeyHandler: EventHandlerRef?
@@ -217,6 +220,7 @@ final class QuickAccessManager: ObservableObject {
 
   private init() {
     loadSettings()
+    closedCards.onHoldEnded = { [weak self] in self?.reclaimHeldFile($0) }
     hoverShortcutRegistry.handleKey = { [weak self] event, canConsume in
       self?.handleCardKey(event, canConsume: canConsume) ?? false
     }
@@ -555,11 +559,12 @@ final class QuickAccessManager: ObservableObject {
   /// Drops the oldest card to make room for a new one. Frees its in-memory
   /// editor caches like `removeItem(id:)`, but keeps the file: a new capture
   /// must never delete an older unsaved one (launch-time cleanup reclaims it).
-  private func trimOldestItemIfNeeded(logMessage: String) {
+  private func trimOldestItemIfNeeded(logMessage: String, whileReopening: Bool = false) {
     // Prefer an unselected visible card before disturbing a selection or a parked card.
     guard items.count >= maxVisibleItems,
           let oldest = items.last(where: { !$0.isCollapsed && !dragSelection.contains($0.id) })
             ?? items.last(where: { !$0.isCollapsed }) ?? items.last else { return }
+    recordClosedCard(oldest, asOldest: whileReopening)
     cancelDismissTimer(for: oldest.id)
     pinWindowManager.close(id: oldest.id)
     activityHoldItemIds.remove(oldest.id)
@@ -595,7 +600,9 @@ final class QuickAccessManager: ObservableObject {
 
     let url = item.url
     let isTempFile = tempCaptureManager.isTempFile(url)
+    let isFileShared = sharedFileItemIds.contains(id)
 
+    recordClosedCard(item)
     cancelDismissTimer(for: id)
     pinWindowManager.close(id: id)
     editingItemIds.remove(id)
@@ -613,7 +620,11 @@ final class QuickAccessManager: ObservableObject {
       hidePanel()
     }
 
-    scheduleDismissCleanup(for: url, isTempFile: isTempFile)
+    // Closing by copy or drag kept the file for the receiving app. Reopening the
+    // card and letting it time out must not take the file away after all.
+    if !isFileShared {
+      scheduleDismissCleanup(for: url, isTempFile: isTempFile)
+    }
   }
 
   /// Remove a screenshot from the stack (backward compatible alias)
@@ -635,6 +646,8 @@ final class QuickAccessManager: ObservableObject {
     // Let SwiftUI commit the card removal before checking history or touching disk.
     Task { @MainActor in
       await Task.yield()
+      // Reopened before this ran: the visible card owns the file again.
+      guard item(matching: url) == nil else { return }
 
       // Auto-delete temp files on dismiss (unsaved captures).
       // Skip deletion if history is enabled and the file has a history record —
@@ -664,6 +677,13 @@ final class QuickAccessManager: ObservableObject {
           "Quick access item dismissed; temp file preserved while referenced by pasteboard",
           context: ["fileName": url.lastPathComponent]
         )
+      } else if closedCards.hold(url) {
+        DiagnosticLogger.shared.log(
+          .info,
+          .action,
+          "Quick access item dismissed; temp file held for reopening",
+          context: ["fileName": url.lastPathComponent]
+        )
       } else {
         DiagnosticLogger.shared.log(
           .info,
@@ -682,7 +702,9 @@ final class QuickAccessManager: ObservableObject {
   /// Used after drag-to-app so the receiving app can still read the file.
   /// Orphaned temp files get cleaned up on next launch via cleanupOrphanedFiles().
   func dismissCard(id: UUID) {
-    let itemURL = items.first(where: { $0.id == id })?.url
+    let item = items.first(where: { $0.id == id })
+    let itemURL = item?.url
+    if let item { recordClosedCard(item, isFileShared: true) }
     DiagnosticLogger.shared.log(
       .debug,
       .action,
@@ -922,6 +944,7 @@ final class QuickAccessManager: ObservableObject {
   /// Update processing state for an item (used during GIF conversion)
   func updateProcessingState(id: UUID, state: QuickAccessProcessingState) {
     guard let index = items.firstIndex(where: { $0.id == id }) else {
+      if closedCards.update(id: id, { $0.processingState = state }) { return }
       DiagnosticLogger.shared.log(
         .warning,
         .action,
@@ -945,13 +968,14 @@ final class QuickAccessManager: ObservableObject {
   }
 
   func replaceItemURL(_ oldURL: URL, with newURL: URL) {
-    guard let existing = item(matching: oldURL) else { return }
-    updateItemURL(id: existing.id, newURL: newURL)
+    guard let id = item(matching: oldURL)?.id ?? closedCards.id(for: oldURL) else { return }
+    updateItemURL(id: id, newURL: newURL)
   }
 
   /// Replace item URL and thumbnail after processing (e.g. GIF conversion)
   func updateItemURL(id: UUID, newURL: URL, newThumbnail: NSImage? = nil) {
     guard let index = items.firstIndex(where: { $0.id == id }) else {
+      if closedCards.update(id: id, { $0 = $0.replacingURL(newURL, thumbnail: newThumbnail) }) { return }
       DiagnosticLogger.shared.log(
         .warning,
         .action,
@@ -1239,6 +1263,8 @@ final class QuickAccessManager: ObservableObject {
     items.removeAll()
     editingItemIds.removeAll()
     activityHoldItemIds.removeAll()
+    sharedFileItemIds.removeAll()
+    closedCards.removeAll()
     hidePanel()
     DiagnosticLogger.shared.log(
       .info,
@@ -1317,7 +1343,9 @@ final class QuickAccessManager: ObservableObject {
     VideoEditorManager.shared.clearSessionData(for: id)
     VideoEditorManager.shared.clearSessionData(for: url)
 
+    sharedFileItemIds.remove(id)
     removeItem(id: id)
+    forgetClosedCards(for: [url])
 
     // removeItem already handles temp file deletion,
     // for non-temp files we need to trash them
@@ -1449,8 +1477,15 @@ final class QuickAccessManager: ObservableObject {
           "Quick access manual save completed",
           context: ["fileName": savedURL.lastPathComponent]
         )
+        recordClosedCard(
+          item.replacingURL(savedURL), annotationSession: cachedSessionData, videoSession: nil, isFileShared: false
+        )
       } else {
         if copyPath { NSSound.beep() }
+        // The card is gone but the capture is still in temp storage: reopening is the way back.
+        recordClosedCard(
+          item, annotationSession: cachedSessionData, videoSession: cachedVideoSessionData, isFileShared: true
+        )
         DiagnosticLogger.shared.log(
           .error,
           .fileAccess,
@@ -1632,7 +1667,143 @@ final class QuickAccessManager: ObservableObject {
   }
 
   func referencesCaptureFile(_ url: URL) -> Bool {
-    item(matching: url) != nil
+    item(matching: url) != nil || closedCards.contains(url)
+  }
+
+  // MARK: - Reopen closed cards
+
+  /// Whether "Reopen Last Closed Card" would bring something back right now.
+  var canReopenClosedCard: Bool {
+    closedCards.endExpiredHolds()
+    return closedCards.entries.contains { item(matching: $0.item.url) == nil && isReopenable($0.item.url) }
+  }
+
+  /// Brings back the most recently closed card with a fresh countdown. Repeating it
+  /// walks further back. Entries that are visible again or lost their file are dropped.
+  @discardableResult
+  func reopenLastClosedCard() -> QuickAccessItem? {
+    while let entry = closedCards.popNewest() {
+      var reopened = entry.item
+      let url = reopened.url
+      guard item(matching: url) == nil, isReopenable(url) else {
+        if entry.isHeld { reclaimHeldFile(url) }
+        DiagnosticLogger.shared.log(
+          .info, .action, "Closed quick access card skipped; already visible or file unavailable",
+          context: ["fileName": url.lastPathComponent]
+        )
+        continue
+      }
+
+      let id = reopened.id
+      // Pin and edge state end with the card, and an editor may still be open for it:
+      // reopening is a request to see the card, so nothing may hide it.
+      reopened.isPinned = false
+      reopened.isWindowOpen = false
+      reopened.isCollapsed = false
+
+      // An editor that outlived the card may have saved a newer session under the same id.
+      if let session = entry.annotationSession, AnnotateManager.shared.getSessionData(for: id) == nil {
+        AnnotateManager.shared.saveSessionData(session, for: id)
+      }
+      if let session = entry.videoSession, VideoEditorManager.shared.getSessionData(for: id) == nil {
+        VideoEditorManager.shared.saveSessionData(session, for: id)
+      }
+      if entry.isFileShared { sharedFileItemIds.insert(id) }
+      if reopened.processingState != .idle { activityHoldItemIds.insert(id) }
+      if AnnotateManager.shared.isOpen(for: id) || VideoEditorManager.shared.isOpen(for: id) {
+        editingItemIds.insert(id)
+      }
+
+      // Save-and-close writes the file in the background, so a card closed right
+      // after it can hold a thumbnail and cloud link from before the edit.
+      let modified = try? FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date
+      let didChangeSinceClose = modified.map { $0 > entry.closedAt } ?? false
+      if didChangeSinceClose, reopened.cloudURL != nil { reopened.isCloudStale = true }
+
+      insertRestoredHistoryItem(reopened, needsRetry: false, retryURL: url, whileReopening: true)
+      if didChangeSinceClose {
+        Task { await refreshItemThumbnail(id: id) }
+      }
+      DiagnosticLogger.shared.log(
+        .info, .action, "Closed quick access card reopened",
+        context: ["fileName": url.lastPathComponent, "itemId": id.uuidString]
+      )
+      return reopened
+    }
+    return nil
+  }
+
+  /// Entry point for the shortcut, menu item and deep link.
+  func reopenLastClosedCardOrNotify() {
+    guard reopenLastClosedCard() == nil else { return }
+    AppToastManager.shared.show(
+      message: L10n.QuickAccessReopen.nothingToReopen, style: .info, duration: 1.7, variant: .compact
+    )
+  }
+
+  /// A deliberate Delete anywhere in the app must not be undone by reopening.
+  func forgetClosedCards(for urls: [URL]) {
+    closedCards.forget(urls)
+  }
+
+  /// Ends all holds and deletes the files that only reopening was keeping.
+  func discardClosedCards() {
+    closedCards.removeAll()
+  }
+
+  /// Launch cleanup for a session that crashed before `discardClosedCards()` ran.
+  func reclaimFilesHeldByLastSession() {
+    for url in closedCards.takePathsHeldByLastSession() { reclaimHeldFile(url) }
+  }
+
+  private func recordClosedCard(_ item: QuickAccessItem, isFileShared: Bool = false, asOldest: Bool = false) {
+    recordClosedCard(
+      item,
+      annotationSession: AnnotateManager.shared.getSessionData(for: item.id),
+      videoSession: VideoEditorManager.shared.getSessionData(for: item.id),
+      isFileShared: isFileShared,
+      asOldest: asOldest
+    )
+  }
+
+  private func recordClosedCard(
+    _ item: QuickAccessItem,
+    annotationSession: AnnotationSessionData?,
+    videoSession: VideoEditorSessionData?,
+    isFileShared: Bool,
+    asOldest: Bool = false
+  ) {
+    let wasShared = sharedFileItemIds.remove(item.id) != nil
+    closedCards.record(
+      .init(
+        item: item, annotationSession: annotationSession, videoSession: videoSession,
+        isFileShared: isFileShared || wasShared
+      ),
+      asOldest: asOldest
+    )
+  }
+
+  private func isReopenable(_ url: URL) -> Bool {
+    let access = fileAccessManager.beginAccessingURL(url)
+    defer { access.stop() }
+    let path = url.resolvingSymlinksInPath().path
+    guard let attributes = try? FileManager.default.attributesOfItem(atPath: path),
+          attributes[.type] as? FileAttributeType == .typeRegular,
+          (attributes[.size] as? Int64 ?? 0) > 0 else { return false }
+    return FileManager.default.isReadableFile(atPath: path)
+  }
+
+  /// Same rules as a normal dismiss, checked again because minutes may have passed.
+  private func reclaimHeldFile(_ url: URL) {
+    guard tempCaptureManager.isTempFile(url),
+          item(matching: url) == nil,
+          !ClipboardHelper.isReferencedByGeneralPasteboard(url),
+          !UserDefaults.standard.snapzyHistoryEnabled
+          || CaptureHistoryStore.shared.referencesFile(atPath: url.path) == false,
+          FileManager.default.fileExists(atPath: url.path) else { return }
+    AnnotationSessionStore.shared.deleteSession(for: url)
+    VideoEditorSessionStore.shared.deleteSession(for: url)
+    tempCaptureManager.deleteTempFile(at: url)
   }
 
   private func item(matching url: URL) -> QuickAccessItem? {
@@ -1643,10 +1814,13 @@ final class QuickAccessManager: ObservableObject {
   private func insertRestoredHistoryItem(
     _ item: QuickAccessItem,
     needsRetry: Bool,
-    retryURL: URL
+    retryURL: URL,
+    whileReopening: Bool = false
   ) {
     withAnimation(QuickAccessAnimations.cardInsert) {
-      trimOldestItemIfNeeded(logMessage: "Quick access trimmed oldest item for history restore")
+      trimOldestItemIfNeeded(
+        logMessage: "Quick access trimmed oldest item for history restore", whileReopening: whileReopening
+      )
       items.insert(item, at: 0)
     }
 
@@ -1828,6 +2002,12 @@ final class QuickAccessManager: ObservableObject {
   /// Set cloud URL and key for an item after successful upload
   func setCloudURL(id: UUID, url: URL, key: String) {
     guard let index = items.firstIndex(where: { $0.id == id }) else {
+      let didUpdate = closedCards.update(id: id) {
+        $0.cloudURL = url
+        $0.cloudKey = key
+        $0.isCloudStale = false
+      }
+      if didUpdate { return }
       DiagnosticLogger.shared.log(
         .warning,
         .cloud,

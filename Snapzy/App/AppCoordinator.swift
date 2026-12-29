@@ -129,6 +129,7 @@ final class AppCoordinator {
   }
 
   func applicationWillTerminate() {
+    QuickAccessManager.shared.discardClosedCards()
     ScreenMemoryCoordinator.shared.flush()
     AutomationRunLog.shared.flush()
     flushConfigurationSyncBeforeTermination()

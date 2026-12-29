@@ -911,6 +911,18 @@ final class AppStatusBarController: ObservableObject {
       item.isEnabled = true
       return item
 
+    case .reopenClosedCard:
+      let item = NSMenuItem(
+        title: L10n.QuickAccessReopen.title,
+        action: #selector(reopenClosedCardAction),
+        keyEquivalent: ""
+      )
+      applyConfiguredShortcut(item, for: .reopenClosedCard, using: shortcutManager)
+      item.target = self
+      item.image = MenuBarItemImage.symbol("arrow.uturn.backward.square")
+      item.isEnabled = QuickAccessManager.shared.canReopenClosedCard
+      return item
+
     case .shortcutList:
       let item = NSMenuItem(
         title: L10n.Menu.keyboardShortcuts,
@@ -1196,6 +1208,11 @@ final class AppStatusBarController: ObservableObject {
   @objc private func openHistoryAction() {
     logMenuAction("openHistory")
     HistoryFloatingManager.shared.toggle()
+  }
+
+  @objc private func reopenClosedCardAction() {
+    logMenuAction("reopenClosedCard")
+    QuickAccessManager.shared.reopenLastClosedCardOrNotify()
   }
 
   @objc private func showShortcutListAction() {

@@ -112,6 +112,7 @@ final class QuickAccessClipboardPreservationTests: XCTestCase {
     // No clipboard copy — cleanup must behave as before.
 
     try await addAndRemoveItem(for: fileURL)
+    QuickAccessManager.shared.discardClosedCards()
 
     let didDelete = await waitUntil {
       !FileManager.default.fileExists(atPath: fileURL.path)
@@ -130,6 +131,7 @@ final class QuickAccessClipboardPreservationTests: XCTestCase {
     pasteboard.setString("unrelated content", forType: .string)
 
     try await addAndRemoveItem(for: fileURL)
+    QuickAccessManager.shared.discardClosedCards()
 
     let didDelete = await waitUntil {
       !FileManager.default.fileExists(atPath: fileURL.path)
