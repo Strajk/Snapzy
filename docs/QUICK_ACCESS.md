@@ -65,6 +65,10 @@ With drag and drop enabled, **Shift-click** each floating card to include it. Sh
 
 A successful drop dismisses the delivered cards and leaves the files available to the destination. Drop targets inside Snapzy that take only some of the files (an empty Annotate canvas, Mockup, the empty Video Editor) report which ones through `QuickAccessFileDrag.reportAccepted`, so the other cards stay selected. Other apps cannot report this, so an accepted drop dismisses every dragged card. Cancelling keeps the selection for another attempt. If a file is missing, the drag does not start. Dismiss or deselect that card and retry. Hidden and collapsed cards leave the selection. History keeps its own selection gestures.
 
+### Compare two captures
+
+With exactly two cards Shift-selected, the context menu of either one starts with **Compare**, which opens both screenshots in the [compare window](COMPARE.md). The cards stay selected. A video, a GIF or a missing file shows the reason in a toast instead.
+
 ### Other gestures
 
 `QuickAccessDraggableView`:

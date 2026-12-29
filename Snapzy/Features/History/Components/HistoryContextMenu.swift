@@ -9,6 +9,8 @@ import SwiftUI
 
 struct HistoryContextMenu: View {
   let record: CaptureHistoryRecord
+  /// The selected pair when this card is part of a selection of exactly two.
+  var comparisonRecords: [CaptureHistoryRecord] = []
   @ObservedObject private var manager = HistoryFloatingManager.shared
 
   private var hasLinkedVideoProject: Bool {
@@ -51,6 +53,12 @@ struct HistoryContextMenu: View {
       HistoryWindowController.shared.copyToClipboard([record])
     }
     .disabled(!record.fileExists)
+
+    if comparisonRecords.contains(where: { $0.id == record.id }) {
+      Button(L10n.Compare.menuItem) {
+        HistoryWindowController.shared.compare(comparisonRecords)
+      }
+    }
 
     Button(L10n.CaptureRename.menuItem) {
       // After the menu closes, so the dialog is not opened mid menu tracking.

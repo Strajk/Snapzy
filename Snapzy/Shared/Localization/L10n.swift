@@ -13,6 +13,7 @@ nonisolated enum L10n {
     ("automations.", "Automations"),
     ("color-contrast.", "ColorContrast"),
     ("combine.", "Combine"),
+    ("compare.", "Compare"),
     ("command-line.", "CommandLine"),
     ("menu.", "Menubar"),
     ("common.", "Common"),
