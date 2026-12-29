@@ -124,6 +124,8 @@ final class QuickAccessHistoryCleanupTests: XCTestCase {
       FileManager.default.fileExists(atPath: fileURL.path),
       "Temp file should still exist until deferred cleanup gets a chance to run"
     )
+    // The file is held for "Reopen Last Closed Card" until that hold ends.
+    QuickAccessManager.shared.discardClosedCards()
     let didDeleteTempFile = await waitUntil {
       !FileManager.default.fileExists(atPath: fileURL.path)
     }

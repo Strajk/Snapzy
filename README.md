@@ -203,6 +203,7 @@ Snapzy registers the `snapzy://` URL scheme so launchers and automation tools (s
 | Open Video Editor      | `snapzy://open/video-editor`        |
 | Open Cloud Uploads     | `snapzy://open/cloud-uploads`       |
 | Open Capture History   | `snapzy://open/history`             |
+| Reopen last closed card | `snapzy://quick-access/reopen`      |
 | Pick color             | `snapzy://tools/pick-color`         |
 | Measure screen         | `snapzy://tools/measure`            |
 | Show shortcuts list    | `snapzy://show/shortcuts`           |

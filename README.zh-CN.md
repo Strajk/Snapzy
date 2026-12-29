@@ -216,6 +216,7 @@ Snapzy 注册了 `snapzy://` URL Scheme，启动器和自动化工具（例如 [
 | 打开视频编辑器       | `snapzy://open/video-editor`       |
 | 打开云端上传窗口     | `snapzy://open/cloud-uploads`      |
 | 打开截图历史记录     | `snapzy://open/history`            |
+| 重新打开上次关闭的卡片 | `snapzy://quick-access/reopen`     |
 | 取色                 | `snapzy://tools/pick-color`        |
 | 测量屏幕             | `snapzy://tools/measure`           |
 | 显示快捷键列表       | `snapzy://show/shortcuts`          |

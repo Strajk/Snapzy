@@ -126,6 +126,10 @@ final class VideoEditorManager {
     QuickAccessManager.shared.setWindowOpen(id: item.id, isOpen: true)
   }
 
+  func isOpen(for itemId: UUID) -> Bool {
+    windowControllers[itemId] != nil
+  }
+
   /// Open a self-contained `.snapzy` project package asynchronously off the main thread.
   func openProject(at packageURL: URL) {
     let projectKey = SnapzyProjectPackage.normalizedPackageURL(packageURL)

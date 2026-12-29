@@ -28,7 +28,7 @@ flowchart TD
     F -- ok --> G{"DatabaseManager.prepare()"}
     G -- "failure" --> G1["modal: Try Repair / Reset Database… / Quit<br/>reset archives to DatabaseRecovery-&lt;timestamp&gt;"]
     G1 --> G
-    G -- ok --> H["TempCaptureManager.cleanupOrphanedFiles()"]
+    G -- ok --> H["TempCaptureManager.cleanupOrphanedFiles()<br/>QuickAccessManager.reclaimFilesHeldByLastSession()"]
     H --> I["AppCoordinator(environment: .live())<br/>applicationDidFinishLaunching"]
     I --> J["flushPendingDeepLinks() + flushPendingOpenFileURLs()"]
 ```
@@ -71,7 +71,7 @@ flowchart TD
 10. After 0.3 s: `presentStartupExperience(...)` (see Onboarding).
 11. `.showOnboarding` notification observer → `SplashWindowController.shared.show(forceOnboarding: true)` ("Restart Onboarding" path).
 
-Termination (`applicationWillTerminate`): `SnapzyConfigurationSyncCoordinator.flushPendingSync(reason: .appTerminate)`, `CLIServer.shared.shutdown()` (closes and unlinks the socket and stops following `cliEnabled`, so a late defaults write cannot restart it), `CrashSentinel.markTerminated()`, stop `LogCleanupScheduler` / `RecordingMetadataCleanupScheduler` / sync coordinator, remove observers.
+Termination (`applicationWillTerminate`): `QuickAccessManager.discardClosedCards()` (deletes files held for [reopening cards](QUICK_ACCESS.md#reopen-last-closed-card)), `SnapzyConfigurationSyncCoordinator.flushPendingSync(reason: .appTerminate)`, `CLIServer.shared.shutdown()` (closes and unlinks the socket and stops following `cliEnabled`, so a late defaults write cannot restart it), `CrashSentinel.markTerminated()`, stop `LogCleanupScheduler` / `RecordingMetadataCleanupScheduler` / sync coordinator, remove observers.
 
 Deep links: `handleDeepLink(_:)` constructs `SnapzyDeepLinkHandler` and dispatches — see [SHORTCUTS.md](SHORTCUTS.md) for the route table.
 

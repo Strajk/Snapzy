@@ -521,6 +521,7 @@ enum GlobalShortcutKind: String, CaseIterable, Codable {
   case measureScreen
   case allInOne
   case screenMemory
+  case reopenClosedCard
 
   var isSystemConflictRelevant: Bool {
     switch self {
@@ -579,6 +580,8 @@ extension GlobalShortcutKind {
       return L10n.Actions.openHistory
     case .pickColor:
       return L10n.Actions.pickColor
+    case .reopenClosedCard:
+      return L10n.QuickAccessReopen.title
     case .measureScreen:
       return L10n.Actions.measureScreen
     case .translate:
@@ -621,6 +624,7 @@ enum ShortcutAction: Equatable {
   case captureTranslate
   case allInOne
   case screenMemory
+  case reopenClosedCard
   /// A user automation's keyboard trigger.
   case runAutomation(UUID)
 }
@@ -668,6 +672,7 @@ final class KeyboardShortcutManager {
   private(set) var translateShortcut: ShortcutConfig
   private(set) var allInOneShortcut: ShortcutConfig
   private(set) var screenMemoryShortcut: ShortcutConfig
+  private(set) var reopenClosedCardShortcut: ShortcutConfig
   private(set) var isEnabled: Bool = false
   private var disabledShortcuts: Set<GlobalShortcutKind> = []
   private var clearedShortcuts: Set<GlobalShortcutKind> = []
@@ -735,6 +740,7 @@ final class KeyboardShortcutManager {
   private var translateHotkeyRef: EventHotKeyRef?
   private var allInOneHotkeyRef: EventHotKeyRef?
   private var screenMemoryHotkeyRef: EventHotKeyRef?
+  private var reopenClosedCardHotkeyRef: EventHotKeyRef?
 
   /// Automation hotkeys: ids are assigned per registration pass, starting above
   /// the fixed `ZSF*` ids, and mapped back to the automation that owns them.
@@ -785,6 +791,7 @@ final class KeyboardShortcutManager {
   private let translateHotkeyID = EventHotKeyID(signature: OSType(0x5A53_4651), id: 26)         // "ZSFQ"
   private let allInOneHotkeyID = EventHotKeyID(signature: OSType(0x5A53_4652), id: 27)          // "ZSFR"
   private let screenMemoryHotkeyID = EventHotKeyID(signature: OSType(0x5A53_4653), id: 28)      // "ZSFS"
+  private let reopenClosedCardHotkeyID = EventHotKeyID(signature: OSType(0x5A53_4654), id: 29)  // "ZSFT"
 
   private var eventHandler: EventHandlerRef?
 
@@ -815,6 +822,7 @@ final class KeyboardShortcutManager {
   private let translateShortcutKey = "translateShortcut"
   private let allInOneShortcutKey = PreferencesKeys.allInOneShortcut
   private let screenMemoryShortcutKey = PreferencesKeys.screenMemoryShortcut
+  private let reopenClosedCardShortcutKey = "reopenClosedCardShortcut"
   private let shortcutsEnabledKey = "shortcutsEnabled"
   private let disabledShortcutsKey = PreferencesKeys.disabledGlobalShortcuts
   private let clearedShortcutsKey = PreferencesKeys.clearedGlobalShortcuts
@@ -846,6 +854,7 @@ final class KeyboardShortcutManager {
     translateShortcut = .defaultTranslate
     allInOneShortcut = .defaultAllInOne
     screenMemoryShortcut = .defaultScreenMemory
+    reopenClosedCardShortcut = ShortcutConfig(keyCode: 0, modifiers: 0)
     loadShortcuts()
     loadDisabledShortcuts()
     loadClearedShortcuts()
@@ -1011,6 +1020,7 @@ final class KeyboardShortcutManager {
     case .translate: return translateShortcut
     case .allInOne: return allInOneShortcut
     case .screenMemory: return screenMemoryShortcut
+    case .reopenClosedCard: return reopenClosedCardShortcut
     }
   }
 
@@ -1217,6 +1227,17 @@ final class KeyboardShortcutManager {
     }
   }
 
+  /// Update "Reopen Last Closed Card" shortcut (unbound by default)
+  func setReopenClosedCardShortcut(_ config: ShortcutConfig?) {
+    mutateShortcutRegistration {
+      setShortcut(config, for: .reopenClosedCard) {
+        reopenClosedCardShortcut = $0
+      }
+      saveShortcuts()
+      saveClearedShortcuts()
+    }
+  }
+
   /// Update scrolling capture shortcut
   func setScrollingCaptureShortcut(_ config: ShortcutConfig?) {
     mutateShortcutRegistration {
@@ -1406,6 +1427,11 @@ final class KeyboardShortcutManager {
     } else if let data = try? encoder.encode(screenMemoryShortcut) {
       UserDefaults.standard.set(data, forKey: screenMemoryShortcutKey)
     }
+    if clearedShortcuts.contains(.reopenClosedCard) {
+      UserDefaults.standard.removeObject(forKey: reopenClosedCardShortcutKey)
+    } else if let data = try? encoder.encode(reopenClosedCardShortcut) {
+      UserDefaults.standard.set(data, forKey: reopenClosedCardShortcutKey)
+    }
     if let annotateData = try? encoder.encode(annotateShortcut) {
       UserDefaults.standard.set(annotateData, forKey: annotateShortcutKey)
     }
@@ -1522,6 +1548,11 @@ final class KeyboardShortcutManager {
     {
       screenMemoryShortcut = config
     }
+    if let reopenClosedCardData = UserDefaults.standard.data(forKey: reopenClosedCardShortcutKey),
+      let config = try? decoder.decode(ShortcutConfig.self, from: reopenClosedCardData)
+    {
+      reopenClosedCardShortcut = config
+    }
     if let annotateData = UserDefaults.standard.data(forKey: annotateShortcutKey),
       let config = try? decoder.decode(ShortcutConfig.self, from: annotateData)
     {
@@ -1633,6 +1664,11 @@ final class KeyboardShortcutManager {
     if UserDefaults.standard.data(forKey: pickColorShortcutKey) == nil,
        !clearedShortcuts.contains(.pickColor) {
       clearedShortcuts.insert(.pickColor)
+      didMutate = true
+    }
+    if UserDefaults.standard.data(forKey: reopenClosedCardShortcutKey) == nil,
+       !clearedShortcuts.contains(.reopenClosedCard) {
+      clearedShortcuts.insert(.reopenClosedCard)
       didMutate = true
     }
     if didMutate {
@@ -1797,6 +1833,9 @@ final class KeyboardShortcutManager {
     case screenMemoryHotkeyID.id:
       actionName = "screen-memory"
       action = .screenMemory
+    case reopenClosedCardHotkeyID.id:
+      actionName = "reopen-closed-card"
+      action = .reopenClosedCard
     default:
       guard let automationID = automationIDsByHotkeyID[id] else { return }
       actionName = "automation:\(automationID.uuidString.prefix(8))"
@@ -1986,6 +2025,12 @@ final class KeyboardShortcutManager {
       config: shortcut(for: .screenMemory),
       hotkeyID: screenMemoryHotkeyID,
       ref: &screenMemoryHotkeyRef
+    )
+    registerShortcutIfNeeded(
+      kind: .reopenClosedCard,
+      config: shortcut(for: .reopenClosedCard),
+      hotkeyID: reopenClosedCardHotkeyID,
+      ref: &reopenClosedCardHotkeyRef
     )
 
     logRegistrationAudit()
@@ -2323,6 +2368,10 @@ final class KeyboardShortcutManager {
     if let ref = screenMemoryHotkeyRef {
       UnregisterEventHotKey(ref)
       screenMemoryHotkeyRef = nil
+    }
+    if let ref = reopenClosedCardHotkeyRef {
+      UnregisterEventHotKey(ref)
+      reopenClosedCardHotkeyRef = nil
     }
   }
 

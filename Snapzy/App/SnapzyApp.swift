@@ -118,6 +118,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     // Cleanup orphaned temp capture files from previous sessions
     TempCaptureManager.shared.cleanupOrphanedFiles()
+    QuickAccessManager.shared.reclaimFilesHeldByLastSession()
 
     let coordinator = AppCoordinator(environment: AppEnvironment.live())
     self.coordinator = coordinator

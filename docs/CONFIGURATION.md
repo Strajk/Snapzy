@@ -344,6 +344,12 @@ key = "4"
 modifiers = ["control", "command", "shift"]
 enabled = true
 
+# Unbound by default. Brings back the last closed Quick Access card.
+[shortcuts.global.reopen_closed_card]
+enabled = true
+key = "z"
+modifiers = ["control", "option"]
+
 [shortcuts.annotate_actions.auto_redact_sensitive_data]
 enabled = true
 key = ""

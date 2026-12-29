@@ -75,9 +75,7 @@ final class QuickAccessPanelController {
     let targetFrame = NSRect(origin: targetOrigin, size: size)
 
     let panel = QuickAccessPanel(contentRect: targetFrame)
-    let hostingView = NSHostingView(rootView: content)
-    hostingView.frame = NSRect(origin: .zero, size: size)
-    panel.contentView = hostingView
+    panel.contentView = makeContentView(content, size: size)
     panel.updatePassthroughRegion(itemCount: visibleItemCount, scale: overlayScale)
 
     self.panel = panel
@@ -126,6 +124,21 @@ final class QuickAccessPanelController {
     slideIn(panel, onto: screen, size: size)
   }
 
+  /// Hosts the cards inside a plain view instead of making the hosting view the window's
+  /// content view. As the content view, SwiftUI rewrites the window's size limits during
+  /// AppKit's constraint pass and asks for another pass each time. Closing and reopening
+  /// cards quickly exceeded AppKit's pass limit, which raises an exception and crashes.
+  /// The controller alone sizes this panel, so those limits are not needed.
+  private func makeContentView<Content: View>(_ content: Content, size: CGSize) -> NSView {
+    let container = NSView(frame: NSRect(origin: .zero, size: size))
+    let hostingView = NSHostingView(rootView: content)
+    hostingView.sizingOptions = []
+    hostingView.frame = container.bounds
+    hostingView.autoresizingMask = [.width, .height]
+    container.addSubview(hostingView)
+    return container
+  }
+
   /// Park the panel off the edge of `screen` and slide it into its corner.
   private func slideIn(_ panel: QuickAccessPanel, onto screen: NSScreen, size: CGSize) {
     let targetOrigin = position.calculateOrigin(for: size, on: screen, padding: padding)
@@ -156,9 +169,7 @@ final class QuickAccessPanelController {
   /// Update panel content with new SwiftUI view
   func updateContent<Content: View>(_ content: Content) {
     guard let panel = panel else { return }
-    let hostingView = NSHostingView(rootView: content)
-    hostingView.frame = panel.contentView?.bounds ?? .zero
-    panel.contentView = hostingView
+    panel.contentView = makeContentView(content, size: panel.contentView?.bounds.size ?? .zero)
     panel.updatePassthroughRegion(itemCount: visibleItemCount, scale: overlayScale)
   }
 

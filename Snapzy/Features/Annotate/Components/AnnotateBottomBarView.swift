@@ -529,6 +529,7 @@ struct AnnotateBottomBarView: View {
       if let itemId = state.quickAccessItemId {
         QuickAccessManager.shared.removeItem(id: itemId)
       }
+      QuickAccessManager.shared.forgetClosedCards(for: [sourceURL])
 
       // Trash the file
       let fileAccessManager = SandboxFileAccessManager.shared

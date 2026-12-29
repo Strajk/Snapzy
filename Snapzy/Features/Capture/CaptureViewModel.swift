@@ -471,6 +471,8 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
       ShortcutOverlayManager.shared.toggle()
     case .openHistory:
       HistoryFloatingManager.shared.toggle()
+    case .reopenClosedCard:
+      QuickAccessManager.shared.reopenLastClosedCardOrNotify()
     case .pickColor:
       pickColor()
     case .measureScreen:
