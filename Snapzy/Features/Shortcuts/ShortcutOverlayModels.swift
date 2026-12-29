@@ -236,7 +236,8 @@ enum ShortcutOverlayContentBuilder {
         subtitle: nil,
         isEnabled: quickAccess.openEditorShortcutEnabled,
         display: shortcut.map { .keycaps($0.displayParts) } ?? .text(L10n.Common.none)
-      )
+      ),
+      globalItem(kind: .reopenClosedCard, icon: "arrow.uturn.backward.square", manager: .shared),
     ]
 
     items.append(ShortcutOverlayItem(

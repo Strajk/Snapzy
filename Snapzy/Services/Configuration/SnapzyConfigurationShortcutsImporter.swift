@@ -512,6 +512,8 @@ private extension KeyboardShortcutManager {
       setHistoryShortcut(config)
     case .pickColor:
       setPickColorShortcut(config)
+    case .reopenClosedCard:
+      setReopenClosedCardShortcut(config)
     case .measureScreen:
       setMeasureScreenShortcut(config)
     case .allInOne:

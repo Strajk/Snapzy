@@ -34,7 +34,7 @@ check "No upload or pasteboard code in the Quick Access card view" \
   "$(grep -nE "NSPasteboard|ClipboardHelper|CloudShareService|CloudManager\.shared\.upload" Snapzy/Features/QuickAccess/Components/QuickAccessCardView.swift || true)"
 
 # GlobalShortcutKind cases as of milestone 1 (12c076b2).
-allowed="fullscreen area repeatArea areaAnnotate activeWindow scrollingCapture recording pauseResumeRecording togglePenRecording restartRecording deleteRecording delayedCapture delayedFullscreen annotate videoEditor cloudUploads shortcutList ocr translate smartElement objectCutout history pickColor measureScreen"
+allowed="fullscreen area repeatArea areaAnnotate activeWindow scrollingCapture recording pauseResumeRecording togglePenRecording restartRecording deleteRecording delayedCapture delayedFullscreen annotate videoEditor cloudUploads shortcutList ocr translate smartElement objectCutout history pickColor measureScreen reopenClosedCard"
 cases=$(awk '/^enum GlobalShortcutKind/{flag=1; next} flag && /^  var /{flag=0} flag && /^  case /{print $2}' Snapzy/Services/Shortcuts/KeyboardShortcutManager.swift)
 unexpected=""
 for kind in $cases; do

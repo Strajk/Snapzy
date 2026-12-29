@@ -216,6 +216,7 @@ Snapzy đăng ký URL scheme `snapzy://` để launcher và công cụ tự đ�
 | Mở trình sửa video          | `snapzy://open/video-editor`       |
 | Mở cửa sổ Tải lên cloud     | `snapzy://open/cloud-uploads`      |
 | Mở Lịch sử chụp             | `snapzy://open/history`            |
+| Mở lại thẻ vừa đóng         | `snapzy://quick-access/reopen`     |
 | Chọn màu                    | `snapzy://tools/pick-color`        |
 | Đo màn hình                 | `snapzy://tools/measure`           |
 | Hiện danh sách phím tắt     | `snapzy://show/shortcuts`          |

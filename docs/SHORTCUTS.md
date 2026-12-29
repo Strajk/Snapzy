@@ -34,7 +34,7 @@ flowchart TD
 
 ## Global shortcut table
 
-All 25 `GlobalShortcutKind`s with shipping defaults (verified in `KeyboardShortcutManager.swift`):
+All `GlobalShortcutKind`s with shipping defaults (verified in `KeyboardShortcutManager.swift`):
 
 | Kind | Action | Default |
 | --- | --- | --- |
@@ -62,11 +62,12 @@ All 25 `GlobalShortcutKind`s with shipping defaults (verified in `KeyboardShortc
 | `delayedCapture` | Delayed Capture (countdown, then frozen area selection) | **unbound** |
 | `delayedFullscreen` | Delayed Fullscreen (countdown, then fullscreen screenshot) | **unbound** |
 | `pickColor` | Pick Color (live loupe, click copies the pixel's hex; pressing again cancels) | **unbound** |
+| `reopenClosedCard` | Reopen Last Closed Card (Quick Access; press again for earlier cards) | **unbound** |
 | `measureScreen` | Measure Screen (frozen screen ruler; pressing again cancels) | `⌥⇧M` |
 
 In Smart Element capture, hover over an element and scroll up to select a larger containing element. Scroll down to return to a smaller element. The highlight transitions smoothly between selections. Moving to a different element resets the selection.
 
-- The eight unbound-by-default kinds are seeded into the cleared set on first launch (`seedDefaultClearedShortcutsOnFirstLaunchIfNeeded`) so they never shadow existing user config. `pauseResumeRecordingShortcut` keeps the recommended ⌘⇧Space as its backing value, but resolves to `nil` via `shortcut(for:)` until the user binds it.
+- The unbound-by-default kinds are seeded into the cleared set on first launch (`seedDefaultClearedShortcutsOnFirstLaunchIfNeeded`) so they never shadow existing user config. `pauseResumeRecordingShortcut` keeps the recommended ⌘⇧Space as its backing value, but resolves to `nil` via `shortcut(for:)` until the user binds it.
 - Editing UI: Settings → Shortcuts (see [PREFERENCES.md](PREFERENCES.md)).
 
 ## Overlay shortcuts (in-overlay, not plain global hotkeys)
@@ -214,6 +215,7 @@ Dispatch: AppleEvent `kAEGetURL` → `AppDelegate` (queued pre-launch) → `AppC
 | `snapzy://open/video-editor` | Open empty Video Editor |
 | `snapzy://open/cloud-uploads` | Toggle Cloud Uploads window |
 | `snapzy://open/history` | Toggle History panel |
+| `snapzy://quick-access/reopen` | Reopen Last Closed Card (aliases `reopen-closed-card`, `reopen-last-closed-card`) |
 | `snapzy://tools/pick-color` | Pick Color (aliases `pick-color`, `color-picker`) |
 | `snapzy://tools/measure` | Measure Screen / Screen Ruler (aliases `tools/ruler`, `measure`, `ruler`, `screen-ruler`, `measure-screen`) |
 | `snapzy://show/shortcuts` | Toggle shortcut cheat sheet |

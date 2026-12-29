@@ -537,6 +537,8 @@ extension PreferencesSearchEntry {
                     L10n.PreferencesShortcuts.activationHelp, ["hover", "visible", "card shortcuts"]),
       shortcutEntry(quickAccess, L10n.PreferencesShortcuts.editLatestCapture,
                     L10n.PreferencesShortcuts.editLatestCaptureDescription, ["annotate", "last screenshot"]),
+      shortcutEntry(quickAccess, L10n.QuickAccessReopen.title,
+                    L10n.QuickAccessReopen.shortcutDescription, ["restore", "undo", "dismissed", "bring back"]),
       .init(.shortcuts, section: quickAccess, title: L10n.PreferencesShortcuts.cardActionsEnableTitle,
             detail: L10n.PreferencesShortcuts.cardActionsEnableDescription,
             keywords: ["hotkey", "quick access"], anchored: false),

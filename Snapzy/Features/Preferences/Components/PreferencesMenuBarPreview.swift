@@ -299,6 +299,7 @@ struct MenuBarSettingsPreview: View {
     case .editVideo: return .videoEditor
     case .cloudUploads: return .cloudUploads
     case .openHistory: return .history
+    case .reopenClosedCard: return .reopenClosedCard
     case .shortcutList: return .shortcutList
     case .captureApplication, .recordApplication, .combineImages, .checkForUpdates, .automations:
       return nil

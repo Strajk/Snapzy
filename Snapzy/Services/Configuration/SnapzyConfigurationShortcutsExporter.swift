@@ -194,6 +194,7 @@ extension GlobalShortcutKind {
     case .objectCutout: return "object_cutout"
     case .history: return "history"
     case .pickColor: return "pick_color"
+    case .reopenClosedCard: return "reopen_closed_card"
     case .measureScreen: return "measure_screen"
     case .allInOne: return "all_in_one"
     case .screenMemory: return "screen_memory"

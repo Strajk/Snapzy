@@ -50,6 +50,7 @@ enum MenuBarItemKind: String, CaseIterable {
   case editVideo
   case cloudUploads
   case openHistory
+  case reopenClosedCard
   case shortcutList
 
   // App (fixed position, hideable only)
@@ -63,7 +64,8 @@ enum MenuBarItemKind: String, CaseIterable {
       return .capture
     case .recordScreen, .recordApplication:
       return .recording
-    case .openAnnotate, .combineImages, .pickColor, .measureScreen, .editVideo, .cloudUploads, .openHistory, .shortcutList:
+    case .openAnnotate, .combineImages, .pickColor, .measureScreen, .editVideo, .cloudUploads, .openHistory,
+         .reopenClosedCard, .shortcutList:
       return .tools
     case .checkForUpdates:
       return nil
@@ -103,6 +105,7 @@ enum MenuBarItemKind: String, CaseIterable {
     case .editVideo: return L10n.Menu.editVideo
     case .cloudUploads: return L10n.Actions.cloudUploads
     case .openHistory: return L10n.Actions.openHistory
+    case .reopenClosedCard: return L10n.QuickAccessReopen.title
     case .shortcutList: return L10n.Menu.keyboardShortcuts
     case .checkForUpdates: return L10n.Menu.checkForUpdates
     }
@@ -135,6 +138,7 @@ enum MenuBarItemKind: String, CaseIterable {
     case .editVideo: return "film"
     case .cloudUploads: return "icloud.and.arrow.up"
     case .openHistory: return "clock.arrow.circlepath"
+    case .reopenClosedCard: return "arrow.uturn.backward.square"
     case .shortcutList: return "list.bullet.rectangle"
     case .checkForUpdates: return "arrow.triangle.2.circlepath"
     }

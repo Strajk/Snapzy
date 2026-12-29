@@ -346,6 +346,9 @@ final class HistoryWindowController {
       .filter { FileManager.default.fileExists(atPath: $0.filePath) }
       .map(\.fileURL)
 
+    // Recycling is asynchronous; until it finishes the files still look reopenable.
+    QuickAccessManager.shared.forgetClosedCards(for: recordsToDelete.map(\.fileURL))
+
     if !existingFileURLs.isEmpty {
       NSWorkspace.shared.recycle(existingFileURLs) { _, error in
         scopedAccesses.forEach { $0.stop() }

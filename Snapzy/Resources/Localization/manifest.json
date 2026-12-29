@@ -187,6 +187,12 @@
       "prefixes": [
         "screen-memory."
       ]
+    },
+    {
+      "file": "Features/QuickAccessReopen.xcstrings",
+      "prefixes": [
+        "quick-access-reopen."
+      ]
     }
   ]
 }
