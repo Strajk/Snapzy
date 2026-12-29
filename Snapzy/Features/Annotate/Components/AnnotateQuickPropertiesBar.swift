@@ -246,6 +246,19 @@ struct AnnotateQuickPropertiesBar: View {
       contextChip(density: density)
         .frame(width: density.contextChipWidth, alignment: .leading)
 
+      // First in the row: a mixed selection can show more style controls than fit, and
+      // whatever is last gets cut off.
+      if state.quickPropertiesSelectedAnnotationCount > 1, state.canShowAlignmentActions {
+        QuickPropertiesGroup(title: L10n.AnnotateAlign.title, spacing: density.groupSpacing) {
+          if density == .regular {
+            AnnotateAlignmentButtons(state: state, buttonWidth: density.controlButtonWidth, height: QuickPropertiesMetrics.chip)
+          } else {
+            AnnotateAlignmentMenu(state: state, height: QuickPropertiesMetrics.chip)
+          }
+        }
+        QuickPropertiesDivider()
+      }
+
       activePropertySlot(
         isVisible: showTranslation,
         isEnabled: state.editorMode == .annotate,

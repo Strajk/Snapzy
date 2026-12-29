@@ -132,6 +132,7 @@ enum ShortcutOverlayContentBuilder {
           ShortcutOverlayItem(id: "annotate-ref-duplicate-drag", icon: "plus.square.on.square", title: L10n.ShortcutOverlay.duplicateWhileDragging, subtitle: L10n.ShortcutOverlay.insideAnnotateEditor, isEnabled: true, display: .text("⌥ drag")),
           ShortcutOverlayItem(id: "annotate-ref-resize-center", icon: "arrow.up.left.and.down.right.and.arrow.up.right.and.down.left", title: L10n.ShortcutOverlay.resizeFromCenter, subtitle: L10n.ShortcutOverlay.insideAnnotateEditor, isEnabled: true, display: .text("⌥ resize")),
           ShortcutOverlayItem(id: "annotate-ref-scale-text", icon: "textformat.size", title: L10n.ShortcutOverlay.scaleTextSize, subtitle: L10n.ShortcutOverlay.insideAnnotateEditor, isEnabled: true, display: .text("⌘ resize")),
+          ShortcutOverlayItem(id: "annotate-ref-no-snap", icon: "align.horizontal.left", title: L10n.AnnotateAlign.moveWithoutSnapping, subtitle: L10n.ShortcutOverlay.insideAnnotateEditor, isEnabled: true, display: .text("⌘ drag")),
         ]
       ),
     ]

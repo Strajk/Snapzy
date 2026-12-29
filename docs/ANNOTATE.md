@@ -71,6 +71,8 @@ The `.accessory` activation-policy revert is deferred to a later runloop turn (s
   | **Option** (`⌥`) | Duplicate: original stays, copy follows the pointer. Multi-select duplicates the group. Option-click with no movement does nothing. | Resize from the original center (both opposite corners move). |
   | **Command** (`⌘`) | — | On a **text** box only: scale the font with the box height (clamped 10–288pt). Width-only changes still wrap. |
 
+  Command also turns alignment snapping off in every one of these gestures (see [Alignment Guides](#alignment-guides-align--distribute)).
+
   Combinations stack: Option+Shift is proportional from center; Command+Shift scales type with a uniform box; Option+Command scales type from the center. Option on a handle never duplicates — that meaning is body-drag only.
 - Hold Shift while drawing Rectangle, Filled Rectangle, or Oval to lock equal width and height; Line and Straight Arrow snap to 45-degree increments, while Curved Arrow remains unconstrained.
 - "Sync tool defaults" pref (`annotate.quickPropertiesSyncEnabled`, default on): tool defaults (color, stroke width, font size, corner radius, watermark opacity/rotation) shared across compatible tools via `SharedAnnotationParameterDefaults` (`annotate.parameterDefaults.v1`) when nothing selected; per-tool defaults stay independent when off (`annotate.toolParameterDefaults.v1`). Selected-item numeric edits stay local; slider drags grouped into one undo checkpoint.
@@ -252,6 +254,22 @@ Toolbar `scissors` button or `x` (`Services/AnnotateCutOutTransform.swift`, pure
 - Right-click (selects the layer under the pointer) → Arrange, or `⌘]` Bring Forward, `⌘[` Send Backward, `⌥⌘]` Bring to Front, `⌥⌘[` Send to Back (key codes, layout-independent; handled in `AnnotateWindow.performKeyEquivalent`).
 - The canvas always paints images, then blurs, then markup (`renderOrdered`), so Arrange reorders within each tier. Every combined image is a free layer and can be reordered among images.
 - Forward/Backward step past the next layer that actually overlaps the selection, so each press is visible; a no-op is reported as unavailable (menu item disabled). One undo checkpoint per command.
+
+## Alignment Guides, Align & Distribute
+
+Setting: Settings → Annotate → Alignment Guides (`annotate.alignmentGuidesEnabled`, default on; config `[annotate] alignment_guides`), read when a gesture first snaps. Full editor and Capture Markup.
+
+- **Moving** an item, or a multi-selection as one group, snaps its edges to other items' edges and its center to their centers. The image (or applied crop) attracts with its edges and center; when a crop is expanded past the image, the image's own edges attract too. The auto-expanded canvas does not: its edges follow the items. Items cropped out of view are not targets.
+- **Equal spacing**: between two neighbors, or continuing a row or column at the gap its two nearest items already have. Neighbors are items that overlap the dragged one on the other axis. The equal gaps are tinted and marked; an existing line-up wins a tie. When both edges line up, the center line is not drawn: it would only strike through text.
+- **Resizing** from a corner snaps only the edges that move. Option (from center) also considers the mirrored edge. With a locked ratio (Shift, stamps) one edge snaps, and only when the other one stays within the snap distance too. Items turned by 90° steps snap their visible edges; at other angles, and for counters (they grow in steps), resizing does not snap.
+- **Line and arrow ends** snap to edges, to centers, and level with their other end.
+- Distance: 6 screen points at any fit scale and zoom, after 3 screen points of travel, so a jittery click never moves an item onto a line.
+- **⌘ always means no snapping**, pressed or released mid-gesture, like crop and highlighter snapping. On a text corner it still scales the font, so scaling type is always an unsnapped drag. ⌘ also pauses Combine's gap snapping.
+- **Option-drag**: the originals stay targets, so the copy lines up with them. It never snaps exactly on top of its original, where it would be invisible.
+- **Combine**: a drag or resize that includes an embedded image shows no guides; a single dragged image keeps `CombineSnapping`. Markup still snaps to the images.
+- What counts is `AnnotationItem.alignmentBounds`: the body as seen on the canvas (box around the rotated shape, the curve for ovals), without callout tail, counter pointer, magnifier source or stroke width.
+- **Align** (left, center, right, top, middle, bottom; 2+ items, to the selection's outer bounds) and **Distribute** (horizontally, vertically; 3+ items): right-click → Arrange, and first in the quick properties bar for a multi-selection (a menu button when the bar is narrow, plain buttons in the inline bar). Distribute keeps the outer items and evens the gaps; when the items do not fit side by side it spaces their centers. One undo step; a command that would move nothing is disabled. Items move as in a drag. Items already in place are not rewritten, so one cut by a crop stays cut. Images still tiled by Auto Stitch are left out.
+- Code: `AnnotateAlignmentGeometry.swift` (pure: `AnnotateSnapTargets`, `AnnotateAlignmentAction`), `AnnotateAlignmentSnapSession` (one gesture; held by `DrawingCanvasNSView`, publishes nothing), `AnnotateState+Alignment.swift`, `AnnotateAlignmentGuideRenderer` (preview layer, never exported). Targets are collected and sorted once per gesture; each pointer move is a few binary searches plus a pass over the neighbors.
 
 ## Session Sidecars
 

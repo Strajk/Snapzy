@@ -1920,14 +1920,15 @@ final class AnnotateCoreTests: XCTestCase {
     state.selectedAnnotationId = text.id
     let canvas = makeClickSelectCanvas(state: state)
 
-    drag(canvas, from: CGPoint(x: 150, y: 115), to: CGPoint(x: 190, y: 145))
+    // Ends clear of the canvas center line, which would snap it.
+    drag(canvas, from: CGPoint(x: 150, y: 115), to: CGPoint(x: 190, y: 135))
 
     XCTAssertNil(state.editingTextAnnotationId)
     XCTAssertEqual(state.annotations.count, 1)
     let moved = try XCTUnwrap(state.annotations.first)
     XCTAssertEqual(moved.id, text.id)
     XCTAssertEqual(moved.type, .text("Hello"))
-    XCTAssertEqual(moved.bounds, text.bounds.offsetBy(dx: 40, dy: 30))
+    XCTAssertEqual(moved.bounds, text.bounds.offsetBy(dx: 40, dy: 20))
     XCTAssertEqual(state.selectedAnnotationIds, [text.id])
 
     state.undo()
@@ -1948,13 +1949,14 @@ final class AnnotateCoreTests: XCTestCase {
     state.selectedTool = .text
     let canvas = makeClickSelectCanvas(state: state)
 
-    drag(canvas, from: CGPoint(x: 150, y: 115), to: CGPoint(x: 190, y: 145))
+    // Ends clear of the canvas center line, which would snap it.
+    drag(canvas, from: CGPoint(x: 150, y: 115), to: CGPoint(x: 190, y: 135))
 
     XCTAssertNil(state.editingTextAnnotationId)
     XCTAssertEqual(state.annotations.count, 1)
     let moved = try XCTUnwrap(state.annotations.first)
     XCTAssertEqual(moved.type, .text("Hello"))
-    XCTAssertEqual(moved.bounds, text.bounds.offsetBy(dx: 40, dy: 30))
+    XCTAssertEqual(moved.bounds, text.bounds.offsetBy(dx: 40, dy: 20))
     XCTAssertEqual(state.selectedAnnotationIds, [text.id])
 
     state.undo()

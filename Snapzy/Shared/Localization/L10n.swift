@@ -60,6 +60,7 @@ nonisolated enum L10n {
     ("recording-countdown.", "RecordingCountdown"),
     ("annotate.", "Annotate"),
     ("annotate-context.", "Annotate"),
+    ("annotate-align.", "AnnotateAlign"),
     ("quick-access.", "QuickAccess"),
     ("video-editor.", "VideoEditor"),
     ("video-editor-timeline.", "VideoEditor"),
