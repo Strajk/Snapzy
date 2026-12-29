@@ -145,7 +145,7 @@ nonisolated extension ColorPickerColor {
     return hue < 0 ? hue + 360 : hue
   }
 
-  private static func linearize(_ value: Double) -> Double {
+  static func linearize(_ value: Double) -> Double {
     value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
   }
 }

@@ -74,6 +74,14 @@ final class ColorPickerOverlayView: NSView {
     }
   }
 
+  /// Set while picking one side of a contrast check, so the loupe shows the ratio as it moves.
+  var contrastPick: ColorPickerContrastPick? {
+    didSet {
+      loupe.contrastPick = contrastPick
+      render()
+    }
+  }
+
   /// Warps the real pointer; replaced in tests.
   var warpPointer: (CGPoint) -> Void = { point in LivePassthroughCursorRestorer().restore(to: point) }
 

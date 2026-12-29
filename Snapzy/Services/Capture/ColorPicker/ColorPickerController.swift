@@ -33,6 +33,14 @@ final class ColorPickerController {
   private let backgroundCursorControl = BackgroundCursorControl()
   private var cursorHider = LivePassthroughCursorHider()
   private var sessionID = UUID()
+  private var contrastSession: ContrastSession?
+
+  /// One side of a contrast check being picked. `completion` runs exactly once, with nil when the
+  /// pick ends without a color, so the result window can always come back.
+  private struct ContrastSession {
+    let pick: ColorPickerContrastPick
+    let completion: (ColorPickerColor?) -> Void
+  }
 
   /// True from the moment a session is requested — including while capture is starting —
   /// until it is committed or cancelled.
@@ -63,6 +71,9 @@ final class ColorPickerController {
       let resultWindow = ColorPickerResultWindowController(
         copyToPasteboard: copy,
         onPickAgain: { ColorPickerController.shared.start() },
+        onPickContrast: { pick, completion in
+          ColorPickerController.shared.startContrastPick(pick, completion: completion)
+        },
         preferences: preferences
       )
       self.presentResult = { color, format, point in
@@ -82,7 +93,22 @@ final class ColorPickerController {
   }
 
   func start() {
+    begin(contrast: nil)
+  }
+
+  /// Picks one side of a contrast check. Nothing is copied: the color goes to `completion`, which
+  /// gets nil when the pick is cancelled or fails.
+  func startContrastPick(_ pick: ColorPickerContrastPick, completion: @escaping (ColorPickerColor?) -> Void) {
+    guard !isActive else {
+      completion(nil)
+      return
+    }
+    begin(contrast: ContrastSession(pick: pick, completion: completion))
+  }
+
+  private func begin(contrast: ContrastSession?) {
     guard !isActive else { return }
+    contrastSession = contrast
     isActive = true
     let sessionID = UUID()
     self.sessionID = sessionID
@@ -119,7 +145,9 @@ final class ColorPickerController {
 
   func cancel() {
     guard isActive else { return }
+    let contrast = contrastSession
     finish()
+    contrast?.completion(nil)
     DiagnosticLogger.shared.log(.info, .capture, "Pick color cancelled")
   }
 
@@ -129,6 +157,7 @@ final class ColorPickerController {
     windows = NSScreen.screens.map { screen in
       let window = ColorPickerOverlayWindow(screen: screen)
       window.overlayView.delegate = self
+      window.overlayView.contrastPick = contrastSession?.pick
       return window
     }
     let mouseLocation = NSEvent.mouseLocation
@@ -183,6 +212,12 @@ final class ColorPickerController {
   /// case needs no further click, then shows the result window next to the picked point.
   private func commit(_ color: ColorPickerColor) {
     guard isActive else { return }
+    if let contrast = contrastSession {
+      finish()
+      contrast.completion(color)
+      DiagnosticLogger.shared.log(.info, .capture, "Pick color contrast side picked")
+      return
+    }
     let pickedPoint = NSEvent.mouseLocation
     let format = preferences.copyFormat
     finish()
@@ -195,13 +230,16 @@ final class ColorPickerController {
     DiagnosticLogger.shared.log(.warning, .capture, "Pick color capture failed", context: [
       "error": error?.localizedDescription ?? "no displays",
     ])
+    let contrast = contrastSession
     finish()
+    contrast?.completion(nil)
     showToast(L10n.ScreenCapture.colorPickerUnavailable, .error)
   }
 
   private func finish() {
     isActive = false
     sessionID = UUID()
+    contrastSession = nil
     removeMonitors()
     for source in sources.values {
       source.stop()

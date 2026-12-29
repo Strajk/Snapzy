@@ -302,6 +302,163 @@ final class ColorPickerSessionTests: XCTestCase {
     XCTAssertFalse(controller.isVisible)
   }
 
+  // MARK: - Contrast check
+
+  func testOverlayView_showsTheLiveRatioOnlyDuringAContrastPick() async throws {
+    try skipIfRunningInCI("Requires onscreen overlay windows and a live main run loop")
+    let view = try await makeOverlayView()
+    view.testPointerMoved(to: CGPoint(x: 10, y: 10))
+    XCTAssertNil(view.testLoupe.contrastTextLayer)
+
+    let pick = ColorPickerContrastPick(role: .background, otherColor: .white)
+    view.contrastPick = pick
+    let red = ColorPickerColor(red: 255, green: 0, blue: 0)
+    XCTAssertEqual(view.testLoupe.contrastTextLayer?.string as? String, pick.liveText(for: red))
+
+    view.testPointerMoved(to: CGPoint(x: 390, y: 10))
+    let blue = ColorPickerColor(red: 0, green: 0, blue: 255)
+    XCTAssertEqual(view.testLoupe.contrastTextLayer?.string as? String, pick.liveText(for: blue))
+    XCTAssertNotEqual(pick.liveText(for: red), pick.liveText(for: blue))
+  }
+
+  func testController_contrastPickReturnsTheColorWithoutCopyingAndEscapeReturnsNil() async throws {
+    try skipIfRunningInCI("Requires onscreen overlay windows and a live main run loop")
+    var copied: [String] = []
+    var results = 0
+    let controller = makeController(
+      capture: FakeCapture(image: ColorPickerTestImages.splitImage),
+      copied: { copied.append($0) },
+      results: { _, _ in results += 1 }
+    )
+    let pick = ColorPickerContrastPick(role: .background, otherColor: .black)
+    var completions: [ColorPickerColor?] = []
+
+    controller.startContrastPick(pick) { completions.append($0) }
+    var window = try XCTUnwrap(controller.testWindows.first)
+    XCTAssertEqual(window.overlayView.contrastPick?.otherColor, .black)
+    controller.colorPickerOverlayView(window.overlayView, didPick: .white)
+    XCTAssertEqual(completions, [.white])
+    XCTAssertFalse(controller.isActive)
+
+    controller.startContrastPick(pick) { completions.append($0) }
+    window = try XCTUnwrap(controller.testWindows.first)
+    let escape = try XCTUnwrap(NSEvent.keyEvent(
+      with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+      characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53
+    ))
+    window.overlayView.keyDown(with: escape)
+    XCTAssertEqual(completions, [.white, nil])
+    XCTAssertTrue(copied.isEmpty)
+    XCTAssertEqual(results, 0)
+
+    // The next ordinary pick knows nothing about the contrast check.
+    controller.start()
+    window = try XCTUnwrap(controller.testWindows.first)
+    XCTAssertNil(window.overlayView.contrastPick)
+    controller.colorPickerOverlayView(window.overlayView, didPick: .white)
+    XCTAssertEqual(copied, ["#FFFFFF"])
+    XCTAssertEqual(results, 1)
+    XCTAssertEqual(completions.count, 2)
+  }
+
+  func testController_captureFailureEndsAContrastPickToo() async throws {
+    try skipIfRunningInCI("Requires onscreen overlay windows and a live main run loop")
+    var completions: [ColorPickerColor?] = []
+    let capture = FakeCapture(image: ColorPickerTestImages.splitImage)
+    capture.prepareError = CaptureError.permissionDenied
+    let controller = makeController(capture: capture)
+
+    controller.startContrastPick(ColorPickerContrastPick(role: .background, otherColor: .black)) { completions.append($0) }
+    try await waitUntil { !controller.isActive }
+
+    XCTAssertEqual(completions, [nil])
+  }
+
+  func testResultWindow_contrastCheckKeepsTheFirstResultAndCopiesOnRequest() async throws {
+    try skipIfRunningInCI("Requires onscreen overlay windows and a live main run loop")
+    var copied: [String] = []
+    var requests: [(pick: ColorPickerContrastPick, completion: (ColorPickerColor?) -> Void)] = []
+    let controller = ColorPickerResultWindowController(
+      copyToPasteboard: { copied.append($0) },
+      onPickAgain: {},
+      onPickContrast: { requests.append(($0, $1)) },
+      preferences: ColorPickerPreferences(defaults: UserDefaultsFactory.make())
+    )
+    let gray = try XCTUnwrap(ColorPickerColor(hex: "#777777"))
+    controller.show(color: gray, copiedFormat: .hex, near: CGPoint(x: 200, y: 600))
+    let window = try XCTUnwrap(controller.testWindow)
+    let singleFrame = window.frame
+
+    // Escape during the second pick: the first result is back as it was.
+    controller.testPickContrast(.background)
+    XCTAssertFalse(controller.isVisible)
+    XCTAssertEqual(requests.last?.pick.otherColor, gray)
+    requests.last?.completion(nil)
+    XCTAssertTrue(controller.isVisible)
+    XCTAssertNil(controller.testContrast)
+    XCTAssertEqual(controller.testColor, gray)
+    XCTAssertEqual(controller.testCopiedFormat, .hex)
+    XCTAssertEqual(window.frame, singleFrame)
+
+    controller.testPickContrast(.background)
+    requests.last?.completion(.white)
+    XCTAssertTrue(controller.isVisible)
+    XCTAssertEqual(controller.testContrast?.pair, ColorContrastPair(foreground: gray, background: .white))
+    XCTAssertEqual(controller.testRecentColors, [.white, gray])
+    let visibleFrame = try XCTUnwrap(window.screen?.visibleFrame)
+    XCTAssertTrue(visibleFrame.contains(window.frame))
+    XCTAssertTrue(copied.isEmpty)
+
+    controller.testCopyFromContrast(.suggestion)
+    XCTAssertEqual(copied, ["#767676"])
+    XCTAssertEqual(controller.testContrast?.copied, .suggestion)
+    XCTAssertNil(controller.testCopiedFormat)
+
+    // Escape while picking a side again keeps the pair that was on screen.
+    controller.testPickContrast(.foreground)
+    XCTAssertEqual(requests.last?.pick.otherColor, .white)
+    requests.last?.completion(nil)
+    XCTAssertEqual(controller.testContrast?.pair, ColorContrastPair(foreground: gray, background: .white))
+    controller.testPickContrast(.foreground)
+    requests.last?.completion(.black)
+    XCTAssertEqual(controller.testContrast?.pair, ColorContrastPair(foreground: .black, background: .white))
+    XCTAssertNil(controller.testContrast?.suggestion)
+
+    controller.testShowContrast(nil)
+    XCTAssertNil(controller.testContrast)
+    XCTAssertEqual(controller.testColor, gray)
+
+    // An ordinary pick leaves the contrast check.
+    controller.testShowContrast(ColorContrastPair(foreground: gray, background: .white))
+    controller.show(color: .black, copiedFormat: .hex, near: .zero)
+    XCTAssertNil(controller.testContrast)
+    controller.close()
+  }
+
+  /// The result window steps aside for the second pick; that must not end the session (losing the
+  /// app's only window could hand activation to another app, which cancels picking).
+  func testContrastCheck_pickerStaysUpWhileTheResultWindowIsHidden() async throws {
+    try skipIfRunningInCI("Requires onscreen overlay windows and a live main run loop")
+    let picker = makeController(capture: FakeCapture(image: ColorPickerTestImages.splitImage))
+    let result = ColorPickerResultWindowController(
+      copyToPasteboard: { _ in },
+      onPickAgain: {},
+      onPickContrast: { picker.startContrastPick($0, completion: $1) },
+      preferences: ColorPickerPreferences(defaults: UserDefaultsFactory.make())
+    )
+    result.show(color: .black, copiedFormat: .hex, near: CGPoint(x: 200, y: 600))
+    try await Task.sleep(nanoseconds: 300_000_000)
+
+    result.testPickContrast(.background)
+    try await Task.sleep(nanoseconds: 500_000_000)
+    XCTAssertTrue(picker.isActive)
+    XCTAssertFalse(result.isVisible)
+
+    picker.cancel()
+    XCTAssertTrue(result.isVisible)
+    result.close()
+  }
+
   // MARK: - Helpers
 
   private nonisolated final class RecordingDelegate: ColorPickerOverlayViewDelegate {
