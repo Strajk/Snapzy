@@ -19,6 +19,7 @@ final class ColorPickerResultWindowController: NSObject, NSWindowDelegate {
 
   private let copyToPasteboard: (String) -> Void
   private let onPickAgain: () -> Void
+  private let onPickContrast: (ColorPickerContrastPick, @escaping (ColorPickerColor?) -> Void) -> Void
   private let preferences: ColorPickerPreferences
   private var window: NSWindow?
   private var model: ColorPickerResultModel?
@@ -26,10 +27,12 @@ final class ColorPickerResultWindowController: NSObject, NSWindowDelegate {
   init(
     copyToPasteboard: @escaping (String) -> Void,
     onPickAgain: @escaping () -> Void,
+    onPickContrast: @escaping (ColorPickerContrastPick, @escaping (ColorPickerColor?) -> Void) -> Void = { $1(nil) },
     preferences: ColorPickerPreferences = ColorPickerPreferences()
   ) {
     self.copyToPasteboard = copyToPasteboard
     self.onPickAgain = onPickAgain
+    self.onPickContrast = onPickContrast
     self.preferences = preferences
     super.init()
   }
@@ -50,6 +53,7 @@ final class ColorPickerResultWindowController: NSObject, NSWindowDelegate {
     model.color = color
     model.copiedFormat = copiedFormat
     model.recentColors = recentColors
+    model.contrast = nil
     self.model = model
 
     let window = self.window ?? makeWindow(model: model)
@@ -62,6 +66,10 @@ final class ColorPickerResultWindowController: NSObject, NSWindowDelegate {
       window.deminiaturize(nil)
     }
 
+    bringForward(window)
+  }
+
+  private func bringForward(_ window: NSWindow) {
     // A regular app while the window is open, so it can be minimized to the Dock and focused
     // like any other window; `windowWillClose` reverts this.
     if NSApp.activationPolicy() != .regular {
@@ -114,6 +122,64 @@ final class ColorPickerResultWindowController: NSObject, NSWindowDelegate {
   private func setCopyOnPickFormat(_ format: ColorPickerFormat) {
     preferences.copyFormat = format
     model?.copyOnPickFormat = format
+  }
+
+  // MARK: - Contrast
+
+  /// Picks one side of the pair on screen. From a single color, that color is the text and the
+  /// pick is its background.
+  private func pickContrast(_ role: ColorContrastRole) {
+    guard let model, let window else { return }
+    let pair = model.contrast?.pair
+    let otherColor = role == .foreground ? pair?.background : pair?.foreground
+    let pick = ColorPickerContrastPick(role: role, otherColor: otherColor ?? model.color)
+
+    // The window opens right beside the first pick, which is usually where the background is, so
+    // it steps aside. The picker calls back however the pick ends, so it always returns.
+    window.orderOut(nil)
+    onPickContrast(pick) { [weak self] color in
+      guard let self, let window = self.window, let model = self.model else { return }
+      if let color {
+        model.recentColors = self.preferences.recordRecent(color)
+        self.showContrast(pick.pair(picking: color))
+        self.bringForward(window)
+      } else if NSApp.isActive {
+        self.bringForward(window)
+      } else {
+        // Cancelled by switching to another app: come back without taking focus from it.
+        window.orderFront(nil)
+      }
+    }
+  }
+
+  /// `nil` returns to the single picked color.
+  private func showContrast(_ pair: ColorContrastPair?) {
+    guard let model, let window else { return }
+    model.contrast = pair.map(ColorPickerContrastState.init)
+    let top = window.frame.maxY
+    fitContent(of: window, model: model)
+    // The contrast check is taller than one color, so growing downward can leave the display.
+    var origin = CGPoint(x: window.frame.minX, y: top - window.frame.height)
+    if let visibleFrame = window.screen?.visibleFrame ?? NSScreen.screens.first(where: { $0.frame.contains(window.frame.origin) })?.visibleFrame {
+      origin.y = min(max(origin.y, visibleFrame.minY), max(visibleFrame.maxY - window.frame.height, visibleFrame.minY))
+    }
+    window.setFrameOrigin(origin)
+  }
+
+  private func copyFromContrast(_ target: ColorPickerContrastState.CopyTarget) {
+    guard let model, let contrast = model.contrast else { return }
+    let format = model.copyOnPickFormat
+    switch target {
+    case .foreground: copyToPasteboard(format.string(for: contrast.pair.foreground))
+    case .background: copyToPasteboard(format.string(for: contrast.pair.background))
+    case .suggestion:
+      guard let suggestion = contrast.suggestion else { return }
+      copyToPasteboard(format.string(for: suggestion.color))
+    case .summary: copyToPasteboard(contrast.summary)
+    }
+    model.contrast?.copied = target
+    // The clipboard no longer holds the notation checked in the single-color view.
+    model.copiedFormat = nil
   }
 
   // MARK: - Window
@@ -181,7 +247,13 @@ final class ColorPickerResultWindowController: NSObject, NSWindowDelegate {
       onCopy: { [weak self] format in self?.copy(format) },
       onSelectRecent: { [weak self] color in self?.select(color) },
       onChangeCopyOnPick: { [weak self] format in self?.setCopyOnPickFormat(format) },
-      onPickAgain: { [weak self] in self?.onPickAgain() }
+      onPickAgain: { [weak self] in self?.onPickAgain() },
+      contrastActions: ColorPickerContrastActions(
+        onPick: { [weak self] role in self?.pickContrast(role) },
+        onSwap: { [weak self] in self?.showContrast(self?.model?.contrast?.pair.swapped) },
+        onCopy: { [weak self] target in self?.copyFromContrast(target) },
+        onBack: { [weak self] in self?.showContrast(nil) }
+      )
     )
   }
 
@@ -221,6 +293,20 @@ extension ColorPickerResultWindowController {
     setCopyOnPickFormat(format)
   }
 
+  var testContrast: ColorPickerContrastState? { model?.contrast }
+
+  func testPickContrast(_ role: ColorContrastRole) {
+    pickContrast(role)
+  }
+
+  func testShowContrast(_ pair: ColorContrastPair?) {
+    showContrast(pair)
+  }
+
+  func testCopyFromContrast(_ target: ColorPickerContrastState.CopyTarget) {
+    copyFromContrast(target)
+  }
+
   func testPickAgain() {
     onPickAgain()
   }
@@ -232,9 +318,12 @@ extension ColorPickerResultWindowController {
 @MainActor
 final class ColorPickerResultModel: ObservableObject {
   @Published var color: ColorPickerColor
-  @Published var copiedFormat: ColorPickerFormat
+  /// Nil once something else from this window went on the clipboard.
+  @Published var copiedFormat: ColorPickerFormat?
   @Published var copyOnPickFormat: ColorPickerFormat
   @Published var recentColors: [ColorPickerColor] = []
+  /// Set while the window shows a contrast check instead of the single color.
+  @Published var contrast: ColorPickerContrastState?
 
   init(color: ColorPickerColor, copiedFormat: ColorPickerFormat, copyOnPickFormat: ColorPickerFormat) {
     self.color = color
@@ -256,8 +345,29 @@ struct ColorPickerResultView: View {
   let onSelectRecent: (ColorPickerColor) -> Void
   let onChangeCopyOnPick: (ColorPickerFormat) -> Void
   let onPickAgain: () -> Void
+  let contrastActions: ColorPickerContrastActions
 
   var body: some View {
+    Group {
+      if let contrast = model.contrast {
+        ColorPickerContrastView(state: contrast, copyFormat: model.copyOnPickFormat, actions: contrastActions)
+      } else {
+        singleColor
+      }
+    }
+    // The content runs under the titlebar and lays out from the window's top edge itself, so the
+    // gaps are exact: the margin at the sides, half of it below the titlebar, whose own height
+    // already leaves room around the window buttons, and at the bottom the margin less the room a
+    // large button keeps below its bezel, so the bottom reads the same as the sides.
+    .padding(.horizontal, Self.margin)
+    .padding(.top, titlebarHeight + Self.margin / 2)
+    .padding(.bottom, Self.margin - 4)
+    .frame(width: 360, alignment: .leading)
+    .frame(maxHeight: .infinity, alignment: .top)
+    .ignoresSafeArea()
+  }
+
+  private var singleColor: some View {
     VStack(alignment: .leading, spacing: 16) {
       ColorPickerResultHero(color: model.color)
 
@@ -281,16 +391,6 @@ struct ColorPickerResultView: View {
 
       footer
     }
-    // The content runs under the titlebar and lays out from the window's top edge itself, so the
-    // gaps are exact: the margin at the sides, half of it below the titlebar, whose own height
-    // already leaves room around the window buttons, and at the bottom the margin less the room a
-    // large button keeps below its bezel, so the bottom reads the same as the sides.
-    .padding(.horizontal, Self.margin)
-    .padding(.top, titlebarHeight + Self.margin / 2)
-    .padding(.bottom, Self.margin - 4)
-    .frame(width: 360, alignment: .leading)
-    .frame(maxHeight: .infinity, alignment: .top)
-    .ignoresSafeArea()
   }
 
   private var recentColors: some View {
@@ -320,7 +420,7 @@ struct ColorPickerResultView: View {
   }
 
   private var footer: some View {
-    HStack(spacing: 12) {
+    VStack(alignment: .leading, spacing: 12) {
       Picker(L10n.ScreenCapture.colorPickerCopyOnPick, selection: Binding(
         get: { model.copyOnPickFormat },
         set: { onChangeCopyOnPick($0) }
@@ -332,9 +432,19 @@ struct ColorPickerResultView: View {
       .pickerStyle(.menu)
       .fixedSize()
 
-      Spacer(minLength: 0)
+      HStack(spacing: 12) {
+        Button { contrastActions.onPick(.background) } label: {
+          Label(L10n.ColorContrast.check, systemImage: "circle.lefthalf.filled")
+            .padding(.horizontal, 4)
+        }
+        .controlSize(.large)
+        .keyboardShortcut("k", modifiers: .command)
+        .help("\(L10n.ColorContrast.check) (⌘K)")
 
-      pickAgainButton
+        Spacer(minLength: 0)
+
+        pickAgainButton
+      }
     }
   }
 

@@ -33,6 +33,12 @@
       ]
     },
     {
+      "file": "Features/ColorContrast.xcstrings",
+      "prefixes": [
+        "color-contrast."
+      ]
+    },
+    {
       "file": "Features/Cloud.xcstrings",
       "prefixes": [
         "cloud-expire.",

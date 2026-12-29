@@ -41,6 +41,11 @@ nonisolated final class ColorPickerLoupe {
   /// Source pixels from the center to the loupe edge, rounded up so the circle is always full.
   var radiusInPixels: Int { Int(ceil(diameter / 2 / cellSize)) }
 
+  /// The other color of a contrast check: the label then shows the live ratio, and its own hint.
+  var contrastPick: ColorPickerContrastPick? {
+    didSet { removeLayers() }
+  }
+
   private let hintText: String
   private(set) var containerLayer: CALayer?
   private var pixelLayer: CALayer?
@@ -51,6 +56,7 @@ nonisolated final class ColorPickerLoupe {
   private(set) var labelLayer: CALayer?
   private(set) var hexTextLayer: CATextLayer?
   private var detailTextLayer: CATextLayer?
+  private(set) var contrastTextLayer: CATextLayer?
   private var hintTextLayer: CATextLayer?
   private var renderedGridKey: (cellSize: CGFloat, side: Int)?
   private var renderedColor: ColorPickerColor?
@@ -138,6 +144,7 @@ nonisolated final class ColorPickerLoupe {
     if renderedColor != color {
       hexTextLayer.string = color.hex
       detailTextLayer.string = "RGB \(color.rgbDescription)"
+      contrastTextLayer?.string = contrastPick?.liveText(for: color)
       renderedColor = color
       labelRowSizes = nil
     }
@@ -176,6 +183,7 @@ nonisolated final class ColorPickerLoupe {
     labelLayer = nil
     hexTextLayer = nil
     detailTextLayer = nil
+    contrastTextLayer = nil
     hintTextLayer = nil
     renderedGridKey = nil
     renderedColor = nil
@@ -270,10 +278,15 @@ nonisolated final class ColorPickerLoupe {
     let hex = makeTextLayer(font: .monospacedSystemFont(ofSize: 14, weight: .semibold), color: .white, contentsScale: contentsScale)
     let detail = makeTextLayer(font: .monospacedSystemFont(ofSize: 11, weight: .regular), color: NSColor.white.withAlphaComponent(0.75), contentsScale: contentsScale)
     let hint = makeTextLayer(font: .systemFont(ofSize: 10, weight: .medium), color: NSColor.white.withAlphaComponent(0.55), contentsScale: contentsScale)
-    hint.string = hintText
+    hint.string = contrastPick?.hint ?? hintText
     label.addSublayer(hex)
     label.addSublayer(detail)
     label.addSublayer(hint)
+    if contrastPick != nil {
+      let contrast = makeTextLayer(font: .monospacedDigitSystemFont(ofSize: 14, weight: .semibold), color: .white, contentsScale: contentsScale)
+      label.addSublayer(contrast)
+      contrastTextLayer = contrast
+    }
 
     rootLayer.addSublayer(container)
     rootLayer.addSublayer(label)
@@ -315,8 +328,8 @@ nonisolated final class ColorPickerLoupe {
     let horizontalPadding: CGFloat = 12
     let verticalPadding: CGFloat = 7
     let rowGap: CGFloat = 2
-    let rows: [(CATextLayer, NSFont)] = [hexText, detailText, hintText].compactMap { layer in
-      guard let font = layer.font as? NSFont else { return nil }
+    let rows: [(CATextLayer, NSFont)] = [hexText, detailText, contrastTextLayer, hintText].compactMap { layer in
+      guard let layer, let font = layer.font as? NSFont else { return nil }
       return (layer, font)
     }
     let sizes = labelRowSizes ?? rows.map { layer, font -> CGSize in
