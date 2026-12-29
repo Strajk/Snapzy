@@ -57,6 +57,7 @@ nonisolated enum L10n {
     ("recording.", "Recording"),
     ("recording-annotation.", "Recording"),
     ("recording-toolbar.", "Recording"),
+    ("recording-countdown.", "RecordingCountdown"),
     ("annotate.", "Annotate"),
     ("annotate-context.", "Annotate"),
     ("quick-access.", "QuickAccess"),

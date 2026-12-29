@@ -94,6 +94,8 @@ struct CaptureSettingsView: View {
   @AppStorage(PreferencesKeys.recordingIncludeOwnApp) private var includeOwnAppInRecordings = false
   @AppStorage(PreferencesKeys.recordingShowCursor) private var recordingShowCursor = true
   @AppStorage(PreferencesKeys.recordingStudioMode) private var recordingStudioMode = false
+  @AppStorage(PreferencesKeys.recordingCountdownSeconds)
+  private var recordingCountdownSeconds = RecordingCountdownOption.off.seconds
   @AppStorage(PreferencesKeys.recordingDimNonSelectedArea) private var recordingDimNonSelectedArea = true
   @AppStorage(PreferencesKeys.recordingShowAreaBorder) private var recordingShowAreaBorder = true
   @AppStorage(PreferencesKeys.recordingHoverBarVisible) private var recordingHoverBarVisible = true
@@ -604,6 +606,19 @@ struct CaptureSettingsView: View {
 
         if selectedPane == .recording {
           Section(L10n.PreferencesCapture.recordingBehaviorSection) {
+            SettingRow(
+              title: L10n.RecordingCountdown.settingTitle,
+              description: L10n.RecordingCountdown.settingDescription
+            ) {
+              Picker("", selection: $recordingCountdownSeconds) {
+                ForEach(RecordingCountdownOption.allCases) { option in
+                  Text(option.displayName).tag(option.seconds)
+                }
+              }
+              .labelsHidden()
+              .pickerStyle(.menu)
+            }
+
             SettingRow(
               title: L10n.PreferencesCapture.showCursorTitle,
               description: L10n.PreferencesCapture.recordingShowCursorDescription

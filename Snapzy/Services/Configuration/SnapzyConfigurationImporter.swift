@@ -498,6 +498,13 @@ enum SnapzyConfigurationImporter {
     collectBool(&reader, "recording", "studio_mode", mutations: &mutations) {
       defaults.set($0, forKey: PreferencesKeys.recordingStudioMode)
     }
+    if let seconds = reader.int("recording", "countdown_seconds") {
+      if let option = RecordingCountdownOption(rawValue: seconds) {
+        mutations.append { defaults.set(option.seconds, forKey: PreferencesKeys.recordingCountdownSeconds) }
+      } else {
+        reader.error("recording.countdown_seconds must be 0, 3, 5, or 10")
+      }
+    }
     collectBool(&reader, "recording", "dim_non_selected_area", mutations: &mutations) {
       defaults.set($0, forKey: PreferencesKeys.recordingDimNonSelectedArea)
     }
