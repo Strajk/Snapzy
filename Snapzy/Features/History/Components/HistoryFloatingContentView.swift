@@ -12,6 +12,7 @@ struct HistoryFloatingContentView: View {
   @ObservedObject var manager: HistoryFloatingManager
   @ObservedObject private var themeManager = ThemeManager.shared
   @ObservedObject private var store = CaptureHistoryStore.shared
+  @ObservedObject private var keepStore = HistoryKeepStore.shared
   @AppStorage(PreferencesKeys.historyBackgroundStyle) private var backgroundStyle: HistoryBackgroundStyle = .defaultStyle
   @Environment(\.colorScheme) private var colorScheme
 
@@ -34,13 +35,14 @@ struct HistoryFloatingContentView: View {
     _searchViewModel = StateObject(wrappedValue: HistorySearchViewModel(
       searchTextPublisher: manager.$searchText.eraseToAnyPublisher(),
       selectedFilterPublisher: manager.$expandedFilter.eraseToAnyPublisher(),
-      selectedTimeFilterPublisher: manager.$expandedTimeFilter.eraseToAnyPublisher()
+      selectedTimeFilterPublisher: manager.$expandedTimeFilter.eraseToAnyPublisher(),
+      keptOnlyPublisher: manager.$showsKeptOnly.eraseToAnyPublisher()
     ))
   }
 
   private var sortedRecords: [CaptureHistoryRecord] {
     // CaptureHistoryStore already publishes rows ordered by capturedAt desc.
-    store.records
+    manager.showsKeptOnly ? store.records.filter { keepStore.keptIDs.contains($0.id) } : store.records
   }
 
   private var compactRecords: [CaptureHistoryRecord] {
@@ -140,6 +142,10 @@ struct HistoryFloatingContentView: View {
       .onReceive(NotificationCenter.default.publisher(for: .historyDeleteSelection)) { notification in
         guard notification.object is HistoryFloatingPanel else { return }
         deleteSelectedRecords()
+      }
+      .onReceive(NotificationCenter.default.publisher(for: .historyToggleKeep)) { notification in
+        guard notification.object is HistoryFloatingPanel else { return }
+        toggleKeepForSelection()
       }
       .onReceive(NotificationCenter.default.publisher(for: .historySelectAll)) { notification in
         guard notification.object is HistoryFloatingPanel else { return }
@@ -257,6 +263,8 @@ struct HistoryFloatingContentView: View {
           action: { selectCompactFilter(filter.type) }
         )
       }
+
+      keptFilterButton(size: 30)
     }
   }
 
@@ -272,7 +280,16 @@ struct HistoryFloatingContentView: View {
     )
   }
 
+  @ViewBuilder
   private var compactEmptyState: some View {
+    if manager.showsKeptOnly {
+      HistoryKeptEmptyStateView(hidesKeptRecords: hasKeptRecords, isCompact: true)
+    } else {
+      compactCaptureEmptyState
+    }
+  }
+
+  private var compactCaptureEmptyState: some View {
     VStack(spacing: 10) {
       Image(systemName: compactEmptyIconName)
         .font(.system(size: 28, weight: .medium))
@@ -341,6 +358,8 @@ struct HistoryFloatingContentView: View {
           }
         )
       }
+
+      keptFilterButton(size: 34)
     }
   }
 
@@ -366,8 +385,9 @@ struct HistoryFloatingContentView: View {
     .padding(.horizontal, 14)
     .padding(.vertical, 9)
     // Header row budget: type filters + search + time filters + 4 controls must fit the
-    // expanded panel's content width, so the search field gives up room for "Clear History".
-    .frame(width: 198)
+    // expanded panel's content width, so the search field gives up room for "Clear History"
+    // and the kept filter.
+    .frame(width: 156)
     .liquidGlassSurface(
       shape: Capsule(style: .continuous),
       substrate: 0.18,
@@ -459,6 +479,12 @@ struct HistoryFloatingContentView: View {
         title: L10n.PreferencesHistory.clearSelection,
         systemName: "xmark.circle",
         action: clearExpandedSelection
+      )
+
+      selectionControlButton(
+        title: HistoryKeepActions.title(for: expandedSelectedRecords),
+        systemName: HistoryKeepActions.isEveryRecordKept(expandedSelectedRecords) ? "bookmark.slash" : "bookmark",
+        action: toggleKeepForSelection
       )
 
       selectionControlButton(
@@ -574,10 +600,16 @@ struct HistoryFloatingContentView: View {
   }
 
   private var expandedEmptyState: some View {
-    HistoryEmptyStateView(
-      filter: manager.expandedFilter,
-      hasSearch: !manager.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    )
+    Group {
+      if manager.showsKeptOnly {
+        HistoryKeptEmptyStateView(hidesKeptRecords: hasKeptRecords)
+      } else {
+        HistoryEmptyStateView(
+          filter: manager.expandedFilter,
+          hasSearch: !manager.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        )
+      }
+    }
     .padding(.horizontal, 160)
     .padding(.bottom, 6)
   }
@@ -688,6 +720,24 @@ struct HistoryFloatingContentView: View {
     }
     .buttonStyle(.plain)
     .help(help)
+  }
+
+  private func keptFilterButton(size: CGFloat) -> some View {
+    let isOn = manager.showsKeptOnly
+    let label = isOn ? L10n.HistoryKeep.filterShowAll : L10n.HistoryKeep.filterShowKept
+    return controlButton(
+      systemName: isOn ? "bookmark.fill" : "bookmark",
+      help: label,
+      size: size,
+      isActive: isOn,
+      action: { manager.showsKeptOnly.toggle() }
+    )
+    .accessibilityLabel(label)
+    .accessibilityAddTraits(isOn ? .isSelected : [])
+  }
+
+  private var hasKeptRecords: Bool {
+    store.records.contains { keepStore.keptIDs.contains($0.id) }
   }
 
   /// One-click "Clear History" — hidden while there is nothing to clear so the header
@@ -929,6 +979,15 @@ struct HistoryFloatingContentView: View {
     else { return }
 
     HistoryWindowController.shared.openItem(record)
+  }
+
+  private func toggleKeepForSelection() {
+    if manager.presentationMode == .expanded, !expandedSelectedRecords.isEmpty {
+      HistoryKeepActions.toggle(expandedSelectedRecords)
+      return
+    }
+    let focusedID = manager.presentationMode == .expanded ? expandedFocusedId : selectedId
+    HistoryKeepActions.toggle(activeRecords.filter { $0.id == focusedID })
   }
 
   private func deleteSelectedRecords() {

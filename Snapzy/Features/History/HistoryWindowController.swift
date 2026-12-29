@@ -318,12 +318,18 @@ final class HistoryWindowController {
     VideoEditorManager.shared.openProject(at: selectedURL)
   }
 
+  /// Kept captures are always confirmed, even from the one-click delete buttons, unless the
+  /// caller already asked (`isAlreadyConfirmed`).
   @discardableResult
-  func deleteRecords(_ records: [CaptureHistoryRecord], asksConfirmation: Bool) -> Int {
+  func deleteRecords(
+    _ records: [CaptureHistoryRecord],
+    asksConfirmation: Bool,
+    isAlreadyConfirmed: Bool = false
+  ) -> Int {
     let recordsToDelete = uniqueRecords(records)
     guard !recordsToDelete.isEmpty else { return 0 }
 
-    if asksConfirmation {
+    if asksConfirmation || (!isAlreadyConfirmed && HistoryKeepActions.keptCount(in: recordsToDelete) > 0) {
       let isConfirmed = HistoryFloatingManager.shared.performModalInteraction {
         confirmDelete(records: recordsToDelete)
       }
@@ -405,25 +411,31 @@ final class HistoryWindowController {
     let isConfirmed = HistoryFloatingManager.shared.performModalInteraction {
       let alert = NSAlert()
       alert.messageText = L10n.PreferencesHistory.clearHistoryAlertTitle
-      alert.informativeText = L10n.PreferencesHistory.clearHistoryAlertMessage
+      alert.informativeText = HistoryKeepActions.confirmationText(
+        L10n.PreferencesHistory.clearHistoryAlertMessage,
+        deleting: records
+      )
       alert.alertStyle = .warning
       alert.addButton(withTitle: L10n.PreferencesHistory.clearHistoryConfirm)
       alert.addButton(withTitle: L10n.Common.cancel)
-      return alert.runModal() == .alertFirstButtonReturn
+      return HistoryKeepActions.runAlert(alert) == .alertFirstButtonReturn
     }
     guard isConfirmed else { return 0 }
 
-    return deleteRecords(records, asksConfirmation: false)
+    return deleteRecords(records, asksConfirmation: false, isAlreadyConfirmed: true)
   }
 
   private func confirmDelete(records: [CaptureHistoryRecord]) -> Bool {
     let alert = NSAlert()
     alert.messageText = L10n.PreferencesHistory.deleteSelectedAlertTitle
-    alert.informativeText = L10n.PreferencesHistory.deleteSelectedAlertMessage(records.count)
+    alert.informativeText = HistoryKeepActions.confirmationText(
+      L10n.PreferencesHistory.deleteSelectedAlertMessage(records.count),
+      deleting: records
+    )
     alert.alertStyle = .warning
     alert.addButton(withTitle: L10n.Common.deleteAction)
     alert.addButton(withTitle: L10n.Common.cancel)
 
-    return alert.runModal() == .alertFirstButtonReturn
+    return HistoryKeepActions.runAlert(alert) == .alertFirstButtonReturn
   }
 }

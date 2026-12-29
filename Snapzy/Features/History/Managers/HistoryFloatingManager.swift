@@ -96,6 +96,8 @@ final class HistoryFloatingManager: ObservableObject {
   @Published var expandedFilter: CaptureHistoryType? = nil
   @Published var expandedTimeFilter: HistoryFloatingTimeFilter = .all
   @Published var searchText: String = ""
+  /// Shared by both modes, so expanding or collapsing the open panel keeps the filter.
+  @Published var showsKeptOnly = false
   @Published private(set) var isPinned: Bool = false
   @Published private(set) var cloudUploadStates: [UUID: HistoryCloudUploadState] = [:]
 
@@ -244,11 +246,13 @@ final class HistoryFloatingManager: ObservableObject {
       DiagnosticLogger.shared.log(.debug, .history, "Floating history compact show skipped; disabled")
       return
     }
+    if !panelController.isPresenting { showsKeptOnly = false }
     presentationMode = .compact
     presentCurrentMode()
   }
 
   func showExpanded(initialFilter: CaptureHistoryType? = nil) {
+    if !panelController.isPresenting { showsKeptOnly = false }
     resetExpandedState(initialFilter: initialFilter ?? expandedFilter ?? defaultFilter)
     presentationMode = .expanded
     DiagnosticLogger.shared.log(

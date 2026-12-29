@@ -561,6 +561,12 @@ struct QuickAccessCardView: View {
   }
 
   private func deleteItem() {
+    guard HistoryKeepActions.confirmQuickAccessDelete(item) else {
+      // A swipe already moved the card out before asking.
+      withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { swipeOffset = 0 }
+      isDismissing = false
+      return
+    }
     isDismissing = true
     manager.deleteItem(id: item.id)
   }

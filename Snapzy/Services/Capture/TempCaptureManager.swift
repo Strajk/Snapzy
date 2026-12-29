@@ -44,7 +44,7 @@ final class TempCaptureManager {
     self.fileAccess = fileAccess ?? SandboxFileAccessManager.shared
     self.defaults = defaults
     self.referencedHistoryPathsProvider = referencedHistoryPaths ?? {
-      CaptureHistoryStore.shared.referencedFilePaths()
+      CaptureHistoryStore.shared.protectedFilePaths()
     }
     let directory = tempCaptureDirectory ?? Self.tempCaptureRootDirectory()
     try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -286,7 +286,7 @@ final class TempCaptureManager {
     guard isTempFile(url), !CaptureFileLifetime.shared.isProtected(url),
           !QuickAccessManager.shared.referencesCaptureFile(url),
           !ClipboardHelper.isReferencedByGeneralPasteboard(url),
-          CaptureHistoryStore.shared.referencesFile(atPath: url.path) == false,
+          CaptureHistoryStore.shared.needsFile(atPath: url.path) == false,
           FileManager.default.fileExists(atPath: url.path) else { return }
     AnnotationSessionStore.shared.deleteSession(for: url)
     deleteTempFile(at: url)

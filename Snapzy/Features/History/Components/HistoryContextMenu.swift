@@ -99,6 +99,8 @@ struct HistoryContextMenu: View {
       }
     }
 
+    HistoryKeepMenuItem(record: record)
+
     Divider()
 
     Button(L10n.Common.delete) {

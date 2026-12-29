@@ -47,6 +47,12 @@
       ]
     },
     {
+      "file": "Features/HistoryKeep.xcstrings",
+      "prefixes": [
+        "history-keep."
+      ]
+    },
+    {
       "file": "Features/Menubar.xcstrings",
       "prefixes": [
         "menu."

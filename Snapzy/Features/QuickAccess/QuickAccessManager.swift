@@ -640,9 +640,11 @@ final class QuickAccessManager: ObservableObject {
       // Skip deletion if history is enabled and the file has a history record —
       // the retention service will clean it up when the record ages out.
       let historyEnabled = UserDefaults.standard.snapzyHistoryEnabled
-      let historyReference: Bool? = historyEnabled
-        ? CaptureHistoryStore.shared.referencesFile(atPath: url.path)
-        : false
+      // Kept captures stay even while history is disabled.
+      let historyReference = CaptureHistoryStore.shared.needsFile(
+        atPath: url.path,
+        historyEnabled: historyEnabled
+      )
 
       if historyReference != false {
         DiagnosticLogger.shared.log(

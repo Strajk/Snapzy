@@ -19,12 +19,22 @@ final class CaptureStorageManager {
   private let appSupportFolderName = "Snapzy"
   private let capturesFolderName = "Captures"
 
-  private init() {}
+  private let customCapturesDirectory: URL?
+
+  /// Tests pass their own directory: `clearCache()` empties the whole folder.
+  init(capturesDirectory: URL? = nil) {
+    customCapturesDirectory = capturesDirectory
+  }
+
+  /// Explicit and nonisolated: the synthesized main-actor deinit hops through the
+  /// back-deployed swift_task_deinitOnExecutor, which aborts on macOS 13-15 (#668).
+  nonisolated deinit {}
 
   // MARK: - Directory
 
   /// URL to the captures cache directory: Application Support/Snapzy/Captures
   var capturesDirectoryURL: URL? {
+    if let customCapturesDirectory { return customCapturesDirectory }
     guard
       let appSupportURL = fileManager.urls(
         for: .applicationSupportDirectory, in: .userDomainMask
@@ -132,7 +142,7 @@ final class CaptureStorageManager {
 
   // MARK: - Clear Cache
 
-  /// Removes all files in the captures directory while keeping the directory itself.
+  /// Removes all files in the captures directory while keeping the directory itself and kept captures.
   /// Gracefully skips files that cannot be deleted (e.g. locked by an active operation).
   /// - Returns: Number of files successfully deleted.
   @discardableResult
@@ -143,10 +153,16 @@ final class CaptureStorageManager {
       throw CacheCleanupError.operationInProgress
     }
 
-    guard let protectedURLs = CaptureFileLifetime.shared.beginCacheCleanup() else {
+    guard let kept = HistoryKeepStore.shared.keptFilePathsByID() else {
+      DiagnosticLogger.shared.log(.warning, .fileAccess, "Cache cleanup skipped; kept captures list unreadable")
+      return 0
+    }
+
+    guard let managedURLs = CaptureFileLifetime.shared.beginCacheCleanup() else {
       throw CacheCleanupError.operationInProgress
     }
     defer { CaptureFileLifetime.shared.endCacheCleanup() }
+    let protectedURLs = managedURLs.union(kept.values.map { URL(fileURLWithPath: $0) })
 
     guard let dirURL = capturesDirectoryURL,
       fileManager.fileExists(atPath: dirURL.path)

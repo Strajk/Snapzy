@@ -19,6 +19,7 @@ final class CaptureHistoryRetentionService {
   var userDefaults: UserDefaults = .standard
   var annotationSessionStore: AnnotationSessionStore = .shared
   var videoEditorSessionStore: VideoEditorSessionStore = .shared
+  var thumbnailGenerator: HistoryThumbnailGenerator = .shared
   var referencedHistoryPathsProvider: (() -> Set<String>?)?
 
   private init() {}
@@ -64,6 +65,16 @@ final class CaptureHistoryRetentionService {
       return
     }
 
+    // Fail closed: without the kept list, any deletion below could hit a kept capture.
+    guard let kept = HistoryKeepStore.shared.keptFilePathsByID() else {
+      DiagnosticLogger.shared.log(
+        .warning,
+        .history,
+        "Capture history retention sweep skipped; kept captures list unreadable"
+      )
+      return
+    }
+
     let retentionDays = userDefaults.integer(forKey: PreferencesKeys.historyRetentionDays)
     let maxCount = userDefaults.integer(forKey: PreferencesKeys.historyMaxCount)
 
@@ -77,7 +88,7 @@ final class CaptureHistoryRetentionService {
 
     // Collect temp file paths before deleting records so we can clean them up afterward
     let tempPathsToDelete = Self.tempFilePathsForRecordsToDelete(
-      in: recordsBeforeSweep,
+      in: recordsBeforeSweep.filter { kept[$0.id] == nil },
       retentionDays: retentionDays,
       maxCount: maxCount
     )
@@ -111,9 +122,10 @@ final class CaptureHistoryRetentionService {
     }
 
     // Clean up orphaned thumbnails
-    await cleanupOrphanedThumbnails(keeping: remainingRecords)
-    cleanupOrphanedAnnotationSessions(keeping: remainingRecords)
-    cleanupOrphanedVideoEditorSessions(keeping: remainingRecords)
+    await cleanupOrphanedThumbnails(keeping: Set(remainingRecords.map(\.id)).union(kept.keys))
+    let keptPaths = Set(kept.values)
+    cleanupOrphanedAnnotationSessions(keeping: remainingRecords, keptPaths: keptPaths)
+    cleanupOrphanedVideoEditorSessions(keeping: remainingRecords, keptPaths: keptPaths)
 
     logger.info("Retention sweep completed")
     DiagnosticLogger.shared.log(
@@ -163,7 +175,7 @@ final class CaptureHistoryRetentionService {
   /// Delete temp files only if they are no longer referenced by any history record
   func deleteUnreferencedTempFiles(paths: [String]) {
     guard !paths.isEmpty else { return }
-    let lookup = referencedHistoryPathsProvider ?? { CaptureHistoryStore.shared.referencedFilePaths() }
+    let lookup = referencedHistoryPathsProvider ?? { CaptureHistoryStore.shared.protectedFilePaths() }
     guard let referencedPaths = lookup() else {
       logger.warning("Skipping retention temp file cleanup; history lookup unavailable")
       DiagnosticLogger.shared.log(
@@ -229,8 +241,8 @@ final class CaptureHistoryRetentionService {
   // MARK: - Private
 
   /// Remove thumbnails that no longer have a corresponding history record
-  private func cleanupOrphanedThumbnails(keeping records: [CaptureHistoryRecord]) async {
-    let generator = HistoryThumbnailGenerator.shared
+  private func cleanupOrphanedThumbnails(keeping recordIds: Set<UUID>) async {
+    let generator = thumbnailGenerator
     let fm = FileManager.default
     let thumbsDir = generator.thumbnailsDirectory
     let contents: [URL]
@@ -241,7 +253,7 @@ final class CaptureHistoryRetentionService {
       return
     }
 
-    let activeRecordIds = Set(records.map(\.id.uuidString))
+    let activeRecordIds = Set(recordIds.map(\.uuidString))
 
     var removedCount = 0
     for url in contents {
@@ -272,18 +284,21 @@ final class CaptureHistoryRetentionService {
     }
   }
 
-  private func cleanupOrphanedAnnotationSessions(keeping records: [CaptureHistoryRecord]) {
+  private func cleanupOrphanedAnnotationSessions(keeping records: [CaptureHistoryRecord], keptPaths: Set<String>) {
     let activeScreenshotPaths = Set(
       records
         .filter { $0.captureType == .screenshot }
         .map(\.filePath)
     )
-    annotationSessionStore.cleanup(keepingScreenshotFilePaths: activeScreenshotPaths)
+    annotationSessionStore.cleanup(
+      keepingScreenshotFilePaths: activeScreenshotPaths,
+      protectedFilePaths: keptPaths
+    )
   }
 
-  private func cleanupOrphanedVideoEditorSessions(keeping records: [CaptureHistoryRecord]) {
+  private func cleanupOrphanedVideoEditorSessions(keeping records: [CaptureHistoryRecord], keptPaths: Set<String>) {
     let activeMediaPaths = Set(records.map(\.filePath))
-    videoEditorSessionStore.cleanup(keepingMediaFilePaths: activeMediaPaths)
+    videoEditorSessionStore.cleanup(keepingMediaFilePaths: activeMediaPaths, protectedFilePaths: keptPaths)
   }
 
   /// Thumbnails are named "<UUID>" (legacy) or "<UUID>-<cache signature>".

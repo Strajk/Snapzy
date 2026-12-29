@@ -173,7 +173,7 @@ Batch variant `handleScreenshotCaptures(urls:)`: filters missing files, delegate
 ## Cache and Storage Management
 
 - `CaptureStorageManager` (`Snapzy/Services/FileAccess/CaptureStorageManager.swift`) owns the `Application Support/Snapzy/Captures` cache: `calculateCacheSize()` (background enumeration) and `clearCache()`.
-- The UI lives in **Settings → History** (`PreferencesHistorySettingsView`): shows the formatted cache size and offers cache clearing. `clearCache()` refuses to run while a capture or recording is in progress (`CacheCleanupError.operationInProgress`), removes every file in the captures directory (skipping locked files), and deletes matching history records and recording metadata sidecars. See [`HISTORY.md`](HISTORY.md).
+- The UI lives in **Settings → History** (`PreferencesHistorySettingsView`): shows the formatted cache size and offers cache clearing. `clearCache()` refuses to run while a capture or recording is in progress (`CacheCleanupError.operationInProgress`), removes every file in the captures directory (skipping locked files and [kept captures](HISTORY.md#keep); it deletes nothing when the kept list cannot be read), and deletes matching history records and recording metadata sidecars. See [`HISTORY.md`](HISTORY.md).
 
 ## Key Files
 

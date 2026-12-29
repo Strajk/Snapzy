@@ -176,6 +176,16 @@ final class HistoryFloatingPanel: NSPanel {
       }
     }
 
+    // ⌘K. After the rebindable toggle-mode shortcut, so a user's own ⌘K binding keeps working.
+    if event.keyCode == 40 && flags == .command {
+      if isTextInputActive {
+        return super.performKeyEquivalent(with: event)
+      }
+
+      NotificationCenter.default.post(name: .historyToggleKeep, object: self)
+      return true
+    }
+
     return super.performKeyEquivalent(with: event)
   }
 

@@ -174,6 +174,8 @@ final class CaptureHistoryStore: ObservableObject {
         }
       }
 
+      HistoryKeepStore.shared.forget(uniqueIds)
+
       if removedCount > 0 {
         refreshRecords()
         logger.info("Capture history records removed: \(removedCount)")
@@ -200,18 +202,19 @@ final class CaptureHistoryStore: ObservableObject {
     guard let dbPool = requireDatabase(for: "remove capture history record by file path") else { return }
 
     do {
-      let thumbnailPaths = try dbPool.read { db in
+      let matchingRecords = try dbPool.read { db in
         try CaptureHistoryRecord
           .filter(Column("filePath") == filePath)
           .fetchAll(db)
-          .compactMap(\.thumbnailPath)
       }
+      let thumbnailPaths = matchingRecords.compactMap(\.thumbnailPath)
 
       let count = try dbPool.write { db in
         try CaptureHistoryRecord
           .filter(Column("filePath") == filePath)
           .deleteAll(db)
       }
+      HistoryKeepStore.shared.forget(matchingRecords.map(\.id))
 
       for thumbnailPath in thumbnailPaths {
         do {
@@ -262,6 +265,7 @@ final class CaptureHistoryStore: ObservableObject {
       try dbPool.write { db in
         _ = try CaptureHistoryRecord.deleteAll(db)
       }
+      HistoryKeepStore.shared.forget(HistoryKeepStore.shared.keptIDs)
 
       // Clean up thumbnail files
       for path in thumbnailPaths {
@@ -326,6 +330,7 @@ final class CaptureHistoryStore: ObservableObject {
           try record.update(db)
         }
       }
+      HistoryKeepStore.shared.fileDidMove(id: id, to: newPath)
       logger.info("Updated file path for record \(id): \(newPath)")
       DiagnosticLogger.shared.log(
         .info,
@@ -350,7 +355,7 @@ final class CaptureHistoryStore: ObservableObject {
     guard let dbPool = requireDatabase(for: "update capture history file paths") else { return 0 }
 
     do {
-      var updatedCount = 0
+      var updatedIds: [UUID] = []
       try dbPool.write { db in
         let matchingRecords = try CaptureHistoryRecord
           .filter(Column("filePath") == oldPath)
@@ -360,9 +365,11 @@ final class CaptureHistoryStore: ObservableObject {
           record.filePath = newPath
           record.fileName = (newPath as NSString).lastPathComponent
           try record.update(db)
-          updatedCount += 1
+          updatedIds.append(record.id)
         }
       }
+      let updatedCount = updatedIds.count
+      updatedIds.forEach { HistoryKeepStore.shared.fileDidMove(id: $0, to: newPath) }
 
       if updatedCount > 0 {
         logger.info("Updated \(updatedCount) history record path(s) from \(oldPath) to \(newPath)")
@@ -721,19 +728,26 @@ final class CaptureHistoryStore: ObservableObject {
     return resolveAndHealProjectURL(for: record)
   }
 
-  /// Remove records older than the given number of days.
+  /// Remove records older than the given number of days, except kept ones.
   /// Pass 0 to skip age-based cleanup.
   func removeOlderThan(days: Int) {
     guard days > 0 else { return }
+    guard let kept = HistoryKeepStore.shared.keptFilePathsByID() else { return }
     guard let dbPool = requireDatabase(for: "remove old capture history records") else { return }
 
     let cutoff = Date().addingTimeInterval(-TimeInterval(days * 24 * 60 * 60))
 
     do {
       let count = try dbPool.write { db in
-        try CaptureHistoryRecord
+        let expiredIds = try CaptureHistoryRecord
           .filter(Column("capturedAt") < cutoff)
-          .deleteAll(db)
+          .fetchAll(db)
+          .map(\.id)
+          .filter { kept[$0] == nil }
+        for id in expiredIds {
+          _ = try CaptureHistoryRecord.deleteOne(db, id: id)
+        }
+        return expiredIds.count
       }
       if count > 0 {
         logger.info("Removed \(count) record(s) older than \(days) days")
@@ -756,26 +770,23 @@ final class CaptureHistoryStore: ObservableObject {
   }
 
   /// If total record count exceeds `maxCount`, remove oldest records.
-  /// Pass 0 to skip count-based cleanup.
+  /// Kept records neither count nor get removed. Pass 0 to skip count-based cleanup.
   func trimToMaxCount(_ maxCount: Int) {
     guard maxCount > 0 else { return }
+    guard let kept = HistoryKeepStore.shared.keptFilePathsByID() else { return }
     guard let dbPool = requireDatabase(for: "trim capture history records") else { return }
 
     do {
-      let total = try dbPool.read { db in
-        try CaptureHistoryRecord.fetchCount(db)
-      }
-
-      guard total > maxCount else { return }
-      let excess = total - maxCount
-
-      let idsToDelete: [UUID] = try dbPool.read { db in
+      let removableIds: [UUID] = try dbPool.read { db in
         try CaptureHistoryRecord
-          .order(Column("capturedAt").asc)
-          .limit(excess)
+          .order(Column("capturedAt").desc)
           .fetchAll(db)
           .map(\.id)
+          .filter { kept[$0] == nil }
       }
+
+      guard removableIds.count > maxCount else { return }
+      let idsToDelete = removableIds.dropFirst(maxCount)
 
       try dbPool.write { db in
         for id in idsToDelete {

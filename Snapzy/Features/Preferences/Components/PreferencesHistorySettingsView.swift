@@ -186,15 +186,7 @@ struct HistorySettingsView: View {
   }
 
   private func clearHistoryWithConfirmation() {
-    let alert = NSAlert()
-    alert.messageText = L10n.PreferencesHistory.clearHistoryAlertTitle
-    alert.informativeText = L10n.PreferencesHistory.clearHistoryAlertMessage
-    alert.alertStyle = .warning
-    alert.addButton(withTitle: L10n.PreferencesHistory.clearHistoryConfirm)
-    alert.addButton(withTitle: L10n.Common.cancel)
-
-    guard alert.runModal() == .alertFirstButtonReturn else { return }
-    HistoryWindowController.shared.deleteRecords(CaptureHistoryStore.shared.records, asksConfirmation: false)
+    HistoryWindowController.shared.clearAllHistory()
     updateCaptureStorageSize()
   }
 

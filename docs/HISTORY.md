@@ -11,17 +11,28 @@ Persistent history of screenshots, videos, and GIFs backed by GRDB SQLite, surfa
 ## Floating Panel
 
 - `HistoryFloatingManager` — panel state. Modes `compact` / `expanded`; position `topCenter` / `bottomCenter` (`HistoryPanelPosition.center` exists for config import, not in UI); panel scale 0.8–1.4 (`history.floating.scale`); `maxDisplayedItems` default 10; background `HistoryBackgroundStyle` hud / solid; toggle-mode shortcut default ⌘E (`defaultToggleModeShortcut`); pin state `isPinned` (session-based, elevated window level `floating + 2`, suppresses auto-dismiss on blur).
-- `HistoryFloatingPanel` keyboard: unmodified Left/Right moves the compact carousel focus one card at a time; expanded-grid arrows move within the four-column grid without wrapping. With one expanded card selected and focused, an unmodified arrow moves both selection and focus; with zero or multiple cards selected, or when a singleton selection differs from focus, it moves focus only. Shift-click and Shift+arrows share a reversible selected range, including after a singleton focus move. Enter opens the focused card even during multi-selection. ⌘C copies selected records (or the focused card when none are selected), ⌘A selects all, ⌘P toggles pin, and ⌫ deletes selected records. Search-field caret movement remains native; arrow and panel shortcuts are suppressed while text input is active.
-- Compact: type filter pills + horizontal `HistoryCompactCarouselView` cards + trailing controls (Open Full History, Pin, Close).
-- Expanded: type pills + filename search (150ms debounce, `HistorySearchViewModel`) + time filters all / 24H / 7D / 30D (`HistoryFloatingTimeFilter`) + 4-column grid + multi-select + selection bar + custom `HistoryFloatingScrollbar` + trailing controls (Collapse, Pin, Close).
+- `HistoryFloatingPanel` keyboard: unmodified Left/Right moves the compact carousel focus one card at a time; expanded-grid arrows move within the four-column grid without wrapping. With one expanded card selected and focused, an unmodified arrow moves both selection and focus; with zero or multiple cards selected, or when a singleton selection differs from focus, it moves focus only. Shift-click and Shift+arrows share a reversible selected range, including after a singleton focus move. Enter opens the focused card even during multi-selection. ⌘C copies selected records (or the focused card when none are selected), ⌘A selects all, ⌘P toggles pin, ⌘K keeps or stops keeping the selected records (or the focused card; see [Keep](#keep)), and ⌫ deletes selected records. Search-field caret movement remains native; arrow and panel shortcuts are suppressed while text input is active.
+- Compact: type filter pills + Kept filter + horizontal `HistoryCompactCarouselView` cards + trailing controls (Open Full History, Pin, Close).
+- Expanded: type pills + Kept filter + filename search (150ms debounce, `HistorySearchViewModel`) + time filters all / 24H / 7D / 30D (`HistoryFloatingTimeFilter`) + 4-column grid + multi-select + selection bar + custom `HistoryFloatingScrollbar` + trailing controls (Collapse, Pin, Close).
 
 ## Card Actions
 
-- Context menu (`HistoryContextMenu`): Open in Finder, Copy, Rename… (see [Rename](#rename)), Edit, Upload to Cloud (only when `CloudManager.isConfigured`; live overlay states via `HistoryCloudUploadOverlayView`), Delete — destructive last.
+- Context menu (`HistoryContextMenu`): Open in Finder, Copy, Rename… (see [Rename](#rename)), Edit, Upload to Cloud (only when `CloudManager.isConfigured`; live overlay states via `HistoryCloudUploadOverlayView`), Keep / Stop Keeping, Delete — destructive last. Delete and the card's trash button act at once, except for a kept capture, which is always confirmed.
 - Double-click opens the editor; cards expose a Restore pill.
 - Compact-carousel and expanded-grid cards also support native file drag-out. Dragging a card carries its existing screenshot, video, or GIF file directly to Finder, Messages, Mail, Notes, Slack, Discord, browser file-upload controls, editors, and other compatible drop targets. Single-click selection and double-click editor opening remain unchanged. When a scrollable list receives an unambiguous primary-axis mouse drag, the list keeps scrolling; cross-axis or diagonal card movement starts the file drag.
 - History drag is file-centric: apps that only accept inline pixel data may reject it, and cards whose source file is missing do not start a drag. History records and files remain in place after a successful drop.
 - Cloud upload here is manual; commit `dd4ccd5` removed only the after-capture auto-upload preference option, not this surface.
+
+## Keep
+
+A kept capture is never removed by automatic cleanup. Toggle it from the card context menu, the selection bar, or ⌘K. A mixed selection is kept first; only a fully kept one stops being kept. A user's own ⌘K binding for the mode toggle wins over Keep.
+
+- `HistoryKeepStore` saves record IDs with their file paths in `~/Library/Application Support/Snapzy/KeptCaptures.json`. It is not a `snapzy.db` column on purpose: debug builds erase the database when its schema differs, and a kept file must survive a database reset. The path follows renames and temp→export moves.
+- **Fail closed**: only a confirmed missing file means "nothing kept". A corrupt, unknown-version or unreadable file makes `keptFilePathsByID()` return `nil`, and every cleanup then deletes nothing. It is read again at each cleanup. Pressing Keep in that state offers to start a new list; the old file is set aside as `KeptCaptures-unreadable-<UUID>.json`.
+- Badge: `HistoryKeptBadge`, bottom-leading on the card. Filter: bookmark button (`HistoryFloatingManager.showsKeptOnly`), shared by both modes, combined with type, time and search, off again each time the panel opens. Own empty states in `HistoryKeptEmptyStateView`.
+- After Stop Keeping, a capture already past the limits goes with the next sweep (launch or daily).
+- Deliberate deletes work and drop the entry. Delete and Clear History confirmations state how many kept captures are included. Quick Access asks before deleting a kept capture; the Annotate delete dialog mentions it.
+- New automatic cleanup code must use `CaptureHistoryStore.protectedFilePaths()` or `needsFile(atPath:)`, not `referencedFilePaths()` / `referencesFile(atPath:)`. Covered by `HistoryKeepCleanupTests`.
 
 ## Rename
 
@@ -73,6 +84,7 @@ flowchart TD
 
 - `CaptureHistoryRetentionService` — sweep at launch + every 24h timer.
 - Prefs: `history.retentionDays` (default 30, 0 = forever), `history.maxCount` (default 500, 0 = unlimited).
+- Kept captures are exempt and do not count towards the maximum; an unreadable kept list skips the whole sweep (see [Keep](#keep)).
 - Sweep deletes: records older than retention, count-overflow records, unreferenced temp files, orphan thumbnails, orphan annotation sidecars (source gone / no active record / signature mismatch).
 - The sweep reads records straight from the database (`CaptureHistoryStore.fetchRecords()`), not the observed `records`, which is still empty at launch until the GRDB observation publishes; if the read fails the sweep skips orphan cleanup instead of treating history as empty.
 - `clearAllHistory()` deletes records + thumbnails + sidecars but keeps capture files on disk.
@@ -80,8 +92,8 @@ flowchart TD
 
 ## Temp File Interplay
 
-- Launch `TempCaptureManager.cleanupOrphanedFiles` queries `CaptureHistoryStore.referencedFilePaths()` once (fail-closed: if the DB is unavailable or the read fails, cleanup logs a warning and skips deletion), skips files referenced by active history records (symlink-normalized via `standardizedFileURL.path`) or protected by `CaptureFileLifetime`, and keeps recent temp files while history is enabled (retention window); retention owns their eventual deletion (also using batched fail-closed `referencedFilePaths()`).
-- Quick Access dismiss deletes the temp file only when history is off or `referencesFile(atPath:) == false` (a failed lookup while history is enabled preserves the file) and the general pasteboard no longer references it (`ClipboardHelper.isReferencedByGeneralPasteboard`, changeCount-matched); Quick Access delete removes the record first so the temp file actually goes away.
+- Launch `TempCaptureManager.cleanupOrphanedFiles` queries `CaptureHistoryStore.protectedFilePaths()` (History rows plus kept files) once (fail-closed: if the DB or the kept list cannot be read, cleanup logs a warning and skips deletion), skips files referenced by active history records (symlink-normalized via `standardizedFileURL.path`) or protected by `CaptureFileLifetime`, and keeps recent temp files while history is enabled (retention window); retention owns their eventual deletion (also using batched fail-closed `protectedFilePaths()`).
+- Quick Access dismiss deletes the temp file only when `needsFile(atPath:historyEnabled:) == false` (with history off only kept captures count; a failed lookup preserves the file) and the general pasteboard no longer references it (`ClipboardHelper.isReferencedByGeneralPasteboard`, changeCount-matched); Quick Access delete removes the record first so the temp file actually goes away.
 
 ## Preferences Surface
 

@@ -420,7 +420,13 @@ final class VideoEditorSessionStore {
     removeQuarantinedSessions(pathHash: pathHash)
   }
 
-  func cleanup(keepingMediaFilePaths paths: Set<String>, now: Date = Date()) {
+  /// Sessions of `protectedFilePaths` (kept captures) stay even when the source file is
+  /// unreachable or changed, for example on an unmounted disk.
+  func cleanup(
+    keepingMediaFilePaths paths: Set<String>,
+    protectedFilePaths: Set<String> = [],
+    now: Date = Date()
+  ) {
     pruneQuarantineDirectory(now: now)
 
     guard let contents = try? FileManager.default.contentsOfDirectory(
@@ -432,9 +438,10 @@ final class VideoEditorSessionStore {
     }
 
     let activePaths = Set(paths.map(Self.normalizedPath(forPath:)))
+    let protectedHashes = Set(protectedFilePaths.map { Self.pathHash(for: Self.normalizedPath(forPath: $0)) })
     for directory in contents {
       let name = directory.lastPathComponent
-      if name == Self.quarantineFolderName {
+      if name == Self.quarantineFolderName || protectedHashes.contains(name) {
         continue
       }
       if name.hasPrefix(".") {

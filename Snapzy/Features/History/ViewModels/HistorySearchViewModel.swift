@@ -21,14 +21,18 @@ final class HistorySearchViewModel: ObservableObject {
   init(
     searchTextPublisher: AnyPublisher<String, Never>? = nil,
     selectedFilterPublisher: AnyPublisher<CaptureHistoryType?, Never>? = nil,
-    selectedTimeFilterPublisher: AnyPublisher<HistoryFloatingTimeFilter, Never>? = nil
+    selectedTimeFilterPublisher: AnyPublisher<HistoryFloatingTimeFilter, Never>? = nil,
+    keptOnlyPublisher: AnyPublisher<Bool, Never>? = nil
   ) {
     let textSource = searchTextPublisher ?? $searchText.eraseToAnyPublisher()
     let filterSource = selectedFilterPublisher ?? $selectedFilter.eraseToAnyPublisher()
     let timeSource = selectedTimeFilterPublisher ?? $selectedTimeFilter.eraseToAnyPublisher()
 
     Publishers.CombineLatest4(
-      store.$records,
+      HistoryKeepStore.shared.filtering(
+        store.$records,
+        keptOnly: keptOnlyPublisher ?? Just(false).eraseToAnyPublisher()
+      ),
       textSource
         .debounce(for: .milliseconds(150), scheduler: RunLoop.main)
         .removeDuplicates(),

@@ -512,7 +512,10 @@ struct AnnotateBottomBarView: View {
 
     let alert = NSAlert()
     alert.messageText = L10n.AnnotateUI.deleteScreenshotTitle
-    alert.informativeText = L10n.AnnotateUI.deleteScreenshotMessage(sourceURL.lastPathComponent)
+    alert.informativeText = HistoryKeepActions.confirmationText(
+      L10n.AnnotateUI.deleteScreenshotMessage(sourceURL.lastPathComponent),
+      deletingFileAt: sourceURL
+    )
     alert.alertStyle = .warning
     alert.addButton(withTitle: L10n.Common.deleteAction)
     alert.addButton(withTitle: L10n.Common.cancel)

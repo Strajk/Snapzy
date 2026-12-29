@@ -191,13 +191,20 @@ final class AnnotationSessionStore {
     }
   }
 
-  func cleanup(keepingScreenshotFilePaths paths: Set<String>, now: Date = Date()) {
+  /// Sessions of `protectedFilePaths` (kept captures) stay even when the source file is
+  /// unreachable or changed, for example on an unmounted disk.
+  func cleanup(
+    keepingScreenshotFilePaths paths: Set<String>,
+    protectedFilePaths: Set<String> = [],
+    now: Date = Date()
+  ) {
     guard let contents = try? fileManager.contentsOfDirectory(
       at: rootDirectory,
       includingPropertiesForKeys: [.isDirectoryKey, .contentModificationDateKey]
     ) else { return }
 
     let activePaths = Set(paths.map(Self.normalizedPath(forPath:)))
+    let protectedHashes = Set(protectedFilePaths.map { Self.pathHash(for: Self.normalizedPath(forPath: $0)) })
     for directory in contents {
       let name = directory.lastPathComponent
       if name.hasPrefix(".") {
@@ -212,7 +219,7 @@ final class AnnotationSessionStore {
         }
         continue
       }
-      if isTargetInFlight(name) {
+      if isTargetInFlight(name) || protectedHashes.contains(name) {
         continue
       }
       let manifestURL = directory.appendingPathComponent("manifest.json")

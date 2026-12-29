@@ -192,6 +192,10 @@ struct HistoryCardView: View, Equatable {
           HistoryCloudUploadOverlayView(state: uploadState)
         }
 
+        HistoryKeptBadge(recordID: record.id, size: 26)
+          .padding(10)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+
         HistoryCardRemoveButton(record: record, size: 26)
           .padding(8)
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
