@@ -23,6 +23,10 @@ Persistent history of screenshots, videos, and GIFs backed by GRDB SQLite, surfa
 - History drag is file-centric: apps that only accept inline pixel data may reject it, and cards whose source file is missing do not start a drag. History records and files remain in place after a successful drop.
 - Cloud upload here is manual; commit `dd4ccd5` removed only the after-capture auto-upload preference option, not this surface.
 
+## Compare
+
+With exactly two captures selected in the expanded grid, the selection bar and the context menu of either card offer **Compare** (`HistoryWindowController.compare`). It opens the pair in its own window and closes the panel. A video, a GIF or a missing file keeps the panel open and shows the reason in a toast. See [COMPARE.md](COMPARE.md).
+
 ## Rename
 
 **Rename…** (History and Quick Access context menus, disabled when the file is missing) opens `CaptureFileRenamePrompt`: a modal alert with the base name preselected (the floating panels' shortcuts never see its keystrokes). The extension is fixed; a typed copy of it is dropped. A failed rename re-asks with the typed name and the reason; success shows a toast.
@@ -93,6 +97,7 @@ Unused (kept in tree): `HistoryMainView` (except `HistoryBackdropView`, still us
 
 ## Related docs
 
+- [COMPARE.md](COMPARE.md) — before/after comparison of two selected screenshots
 - [QUICK_ACCESS.md](QUICK_ACCESS.md) — restore target and card lifecycle
 - [AUTOMATIONS.md](AUTOMATIONS.md) — Run Automation on a record
 - [ANNOTATE.md](ANNOTATE.md) — editable session restore, sidecar format
