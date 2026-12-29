@@ -165,6 +165,12 @@
       ]
     },
     {
+      "file": "Features/RecordingCountdown.xcstrings",
+      "prefixes": [
+        "recording-countdown."
+      ]
+    },
+    {
       "file": "Features/ScreenMemory.xcstrings",
       "prefixes": [
         "screen-memory."

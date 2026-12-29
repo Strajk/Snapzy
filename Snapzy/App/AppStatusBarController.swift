@@ -538,6 +538,21 @@ final class AppStatusBarController: ObservableObject {
       menu?.addItem(NSMenuItem.separator())
     }
 
+    // The recording toolbar is hidden during its countdown, so the menu offers both ways out.
+    if RecordingCoordinator.shared.countdown.isActive {
+      for (title, symbol, action) in [
+        (L10n.RecordingCountdown.menuStartNow, "record.circle", #selector(startRecordingNowAction)),
+        (L10n.RecordingCountdown.menuCancel, "xmark.circle", #selector(cancelRecordingCountdownAction)),
+      ] {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        item.target = self
+        item.image = MenuBarItemImage.symbol(symbol)
+        item.isEnabled = true
+        menu?.addItem(item)
+      }
+      menu?.addItem(NSMenuItem.separator())
+    }
+
     // Customizable groups (Capture → Recording → Tools): user-ordered, hidden
     // items filtered out, separators only between non-empty groups.
     for group in MenuBarItemGroup.allCases {
@@ -1065,6 +1080,16 @@ final class AppStatusBarController: ObservableObject {
   }
 
   // MARK: - Menu Actions
+
+  @objc private func startRecordingNowAction() {
+    logMenuAction("startRecordingNow")
+    RecordingCoordinator.shared.startNowFromStatusItem()
+  }
+
+  @objc private func cancelRecordingCountdownAction() {
+    logMenuAction("cancelRecordingCountdown")
+    RecordingCoordinator.shared.cancelCountdown()
+  }
 
   @objc private func stopRecordingAction() {
     logMenuAction("stopRecording", context: ["state": "\(recorder.state)"])

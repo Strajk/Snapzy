@@ -192,7 +192,7 @@ final class CaptureDelayCountdownController {
 // MARK: - HUD view
 
 /// The panel never becomes key, so the first click must reach SwiftUI directly.
-private final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
+final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
@@ -208,9 +208,7 @@ private struct CaptureDelayCountdownView: View {
 
   var body: some View {
     VStack(spacing: 6) {
-      Text(verbatim: "\(model.remainingSeconds)")
-        .font(.system(size: 64, weight: .semibold, design: .rounded))
-        .monospacedDigit()
+      CaptureCountdownDigits(seconds: model.remainingSeconds, fontSize: 64)
       if let detail = model.detail {
         Text(detail)
           .font(.system(size: 12, weight: .semibold))
@@ -224,14 +222,36 @@ private struct CaptureDelayCountdownView: View {
       width: model.detail == nil ? 150 : 200,
       height: model.detail == nil ? 150 : 176
     )
-    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-    .overlay(
-      RoundedRectangle(cornerRadius: 24, style: .continuous)
-        .strokeBorder(Color.primary.opacity(0.1))
-    )
+    .captureCountdownCard(RoundedRectangle(cornerRadius: 24, style: .continuous))
     .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
     .onTapGesture(perform: onCancel)
     .accessibilityElement(children: .combine)
     .accessibilityAddTraits(.isButton)
+  }
+}
+
+// MARK: - Shared look (screenshot and recording countdowns)
+
+struct CaptureCountdownDigits: View {
+  let seconds: Int
+  let fontSize: CGFloat
+
+  var body: some View {
+    let digits = Text(verbatim: "\(seconds)")
+      .font(.system(size: fontSize, weight: .semibold, design: .rounded))
+      .monospacedDigit()
+    if #available(macOS 14.0, *) {
+      // Only moves inside an animation; the screenshot countdown has none.
+      digits.contentTransition(.numericText(countsDown: true))
+    } else {
+      digits
+    }
+  }
+}
+
+extension View {
+  func captureCountdownCard(_ shape: some InsettableShape) -> some View {
+    background(.ultraThinMaterial, in: shape)
+      .overlay(shape.strokeBorder(Color.primary.opacity(0.1)))
   }
 }

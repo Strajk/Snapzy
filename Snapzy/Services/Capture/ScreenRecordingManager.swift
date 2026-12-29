@@ -1181,6 +1181,17 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
     }
   }
 
+  /// A countdown ran since `prepareRecording`: name the file after the moment the recording
+  /// really starts, not after the click on Record. The writer's own file keeps its name.
+  func refreshOutputName(context: CaptureContext) {
+    guard state == .preparing, finalOutputURL != nil, let directory = exportDirectoryAccess?.url else { return }
+    finalOutputURL = CaptureOutputNaming.makeUniqueFileURL(
+      in: directory,
+      baseName: CaptureOutputNaming.resolveBaseName(customName: nil, kind: .recording, context: context),
+      fileExtension: videoFormat.fileExtension
+    )
+  }
+
   /// Start the recording
   func startRecording() async throws {
     guard state == .preparing else {

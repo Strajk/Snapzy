@@ -39,6 +39,10 @@ final class RecordingCoordinator: ObservableObject {
   /// `.automation` when an automation started this session; its run gets the file.
   private var routing: PostCaptureRouting = .standard
 
+  let countdown: RecordingCountdownPresenter
+  /// System uptime when a countdown was last cancelled. See `isStaleEscape`.
+  private var countdownCancelledAt: TimeInterval?
+
   // Annotation overlay
   private var annotationToolbarWindow: RecordingAnnotationToolbarWindow?
   private var annotationOverlayWindow: RecordingAnnotationOverlayWindow?
@@ -78,8 +82,9 @@ final class RecordingCoordinator: ObservableObject {
     let dimNonSelectedArea: Bool
   }
 
-  init(shortcutKeyTap: RecordingShortcutKeyTap? = nil) {
+  init(shortcutKeyTap: RecordingShortcutKeyTap? = nil, countdown: RecordingCountdownPresenter? = nil) {
     self.shortcutKeyTap = shortcutKeyTap ?? RecordingShortcutKeyTap()
+    self.countdown = countdown ?? RecordingCountdownPresenter()
     // Live-apply the dim preference while recording so toggling it in Settings (or the
     // toolbar options) takes effect immediately, mirroring the hover-bar live toggle.
     NotificationCenter.default.addObserver(
@@ -183,7 +188,7 @@ final class RecordingCoordinator: ObservableObject {
     case .recording, .paused:
       stopRecording()
     case .preparing:
-      cancel()
+      if !cancelCountdown() { cancel() }
     case .idle, .stopping:
       break
     }
@@ -288,7 +293,7 @@ final class RecordingCoordinator: ObservableObject {
     if event.keyCode == Self.escapeKeyCode { // Escape key — yield to a topmost capture-area overlay
       return !isCaptureAreaOverlayPresenting
     }
-    return isApplicationToggleEvent(event)
+    return isCountdownStartEvent(event) || isApplicationToggleEvent(event)
   }
 
   /// Whether the pre-record session handles this key-down — the consume decision the
@@ -298,6 +303,8 @@ final class RecordingCoordinator: ObservableObject {
       // LIFO: let a topmost capture-area overlay handle Escape first. Do not consume it here.
       return !isCaptureAreaOverlayPresenting
     }
+
+    if isCountdownStartEvent(event) { return true }
 
     guard isApplicationToggleEvent(event) else { return false }
     // LIFO: a topmost capture overlay we do not own (e.g. a ⇧⌘4 screenshot selection
@@ -314,7 +321,9 @@ final class RecordingCoordinator: ObservableObject {
   private func handlePreRecordKeyEvent(_ event: NSEvent) -> Bool {
     guard shouldConsumePreRecordKeyEvent(event) else { return false }
     if event.keyCode == Self.escapeKeyCode {
-      handleEscapeKey()
+      if !isStaleEscape(event) { handleEscapeKey() }
+    } else if isCountdownStartEvent(event) {
+      if !event.isARepeat { countdown.startNow() }
     } else {
       toggleApplicationCaptureMode()
     }
@@ -345,6 +354,14 @@ final class RecordingCoordinator: ObservableObject {
       }
       return false
     }
+    if isCountdownStartEvent(event) {
+      // Consumed: "start now" must not also send a message or press a default button in the
+      // app about to be recorded.
+      if !isRepeat {
+        preRecordActionScheduler { [weak self] in self?.countdown.startNow() }
+      }
+      return true
+    }
     preRecordActionScheduler { [weak self] in
       self?.performPreRecordToggle(isRepeat: isRepeat)
     }
@@ -370,6 +387,12 @@ final class RecordingCoordinator: ObservableObject {
   }
 
   #if DEBUG
+    var testRecordingGeneration: UUID { recordingGeneration }
+    var testRouting: PostCaptureRouting { routing }
+
+    @discardableResult
+    func testHandlePreRecordKeyEvent(_ event: NSEvent) -> Bool { handlePreRecordKeyEvent(event) }
+
     /// Test-only: the consume decision the pre-record key tap applies to a key-down.
     func testShouldConsumePreRecordKeyEvent(_ event: NSEvent) -> Bool {
       shouldConsumePreRecordKeyEvent(event)
@@ -391,7 +414,7 @@ final class RecordingCoordinator: ObservableObject {
 
   /// Handle ESC key before recording starts.
   private func handleEscapeKey() {
-    cancel()
+    if !cancelCountdown() { cancel() }
   }
 
   private func removeEscapeMonitors() {
@@ -738,6 +761,8 @@ final class RecordingCoordinator: ObservableObject {
   private var isConfirmingDiscard = false
 
   private func requestRestartRecording() {
+    // Nothing recorded yet: start the count over, keeping what is already prepared.
+    if countdown.restart() { return }
     guard confirmDiscardIfNeeded(.restart) else { return }
     restartRecording()
   }
@@ -899,7 +924,9 @@ final class RecordingCoordinator: ObservableObject {
           enabled: savedCaptureCamera,
           deviceID: savedCameraDeviceID
         )
-        guard isCurrentRecordingStart(generation, window: window) else { return }
+        guard await waitForStartCountdown(
+          generation: generation, window: window, processingDirectory: savePlan.processingDirectory
+        ) else { return }
         try await recorder.startRecording()
         guard isCurrentRecordingStart(generation, window: window) else { return }
         removeEscapeMonitors()
@@ -1061,7 +1088,9 @@ final class RecordingCoordinator: ObservableObject {
           enabled: captureCamera,
           deviceID: cameraDeviceID
         )
-        guard isCurrentRecordingStart(generation, window: window) else { return }
+        guard await waitForStartCountdown(
+          generation: generation, window: window, processingDirectory: savePlan.processingDirectory
+        ) else { return }
         try await recorder.startRecording()
         guard isCurrentRecordingStart(generation, window: window) else { return }
         removeEscapeMonitors()
@@ -1204,7 +1233,9 @@ final class RecordingCoordinator: ObservableObject {
           enabled: captureCamera,
           deviceID: cameraDeviceID
         )
-        guard isCurrentRecordingStart(generation, window: window) else { return }
+        guard await waitForStartCountdown(
+          generation: generation, window: window, processingDirectory: savePlan.processingDirectory
+        ) else { return }
         try await recorder.startRecording()
         guard isCurrentRecordingStart(generation, window: window) else { return }
         removeEscapeMonitors()
@@ -1529,6 +1560,7 @@ final class RecordingCoordinator: ObservableObject {
       "hasCameraOverlay": "\(cameraOverlayWindow != nil)",
     ])
     finishRecordingStartAttempt()
+    countdown.interrupt(.sessionEnded)
     // Remove escape monitors
     removeEscapeMonitors()
 
@@ -1670,6 +1702,124 @@ final class RecordingCoordinator: ObservableObject {
     alert.alertStyle = .warning
     alert.addButton(withTitle: L10n.Common.ok)
     alert.runModal()
+  }
+
+  // MARK: - Start Countdown
+
+  /// Runs the optional countdown between a fully prepared recording and its first frame.
+  /// Everything that can fail or ask for permission has already happened; the stream and the
+  /// writer have not started, so the wait is not in the video, its duration or its mouse data.
+  ///
+  /// Returns true when the caller should start recording. Otherwise the session has already
+  /// been taken back to the toolbar or ended here.
+  func waitForStartCountdown(
+    generation: UUID,
+    window: RecordingToolbarWindow,
+    processingDirectory: URL?
+  ) async -> Bool {
+    guard isCurrentRecordingStart(generation, window: window) else { return false }
+    let seconds = RecordingCountdownOption.current().seconds
+    guard seconds > 0, let rect = selectedRect else { return true }
+
+    // A restart arrives with the last take's status bar and drawings still up. Clear them:
+    // the retake counts down exactly like the first take, and Stop has nothing to stop yet.
+    if annotationOverlayWindow != nil {
+      cleanupClickHighlightOverlay()
+      cleanupKeystrokeOverlay()
+      cleanupAnnotationOverlay()
+      window.showPreRecordToolbar()
+    }
+    window.orderOut(nil)
+    applyRecordingOverlayAppearance()
+    if localEscapeMonitor == nil { setupEscapeMonitors() }
+
+    let outcome = await countdown.run(
+      seconds: seconds,
+      target: .init(rect: rect, windowID: selectedWindowTarget?.windowID),
+      onCancel: { [weak self] in self?.cancelCountdown() },
+      onAppTermination: { [tempCaptureManager] in
+        // Quitting leaves no time for the asynchronous cancel. Only this empty folder exists.
+        if let processingDirectory {
+          tempCaptureManager.deleteRecordingProcessingDirectory(processingDirectory)
+        }
+      }
+    )
+
+    switch outcome {
+    case .finished:
+      guard isCurrentRecordingStart(generation, window: window) else { return false }
+      recorder.refreshOutputName(
+        context: selectedWindowTarget
+          .map { CaptureContext.fromPID($0.ownerPID, windowTitle: $0.title) } ?? CaptureContext.fromFrontmostApp()
+      )
+      return true
+    case .cancelled, .interrupted(.suspended):
+      await returnToToolbarAfterCountdown(from: window)
+    case .interrupted(.windowHidden):
+      AppToastManager.shared.show(message: L10n.RecordingCountdown.windowHidden, style: .warning)
+      await returnToToolbarAfterCountdown(from: window)
+    case .interrupted(.displayChanged):
+      AppToastManager.shared.show(message: L10n.RecordingCountdown.displayChanged, style: .warning)
+      await returnToToolbarAfterCountdown(from: window)
+    case .interrupted(.windowClosed):
+      // The toolbar would point at a window that no longer exists.
+      AppToastManager.shared.show(message: L10n.RecordingCountdown.windowClosed, style: .warning)
+      cancel()
+    case .interrupted(.displayRemoved):
+      AppToastManager.shared.show(message: L10n.RecordingCountdown.displayRemoved, style: .warning)
+      cancel()
+    case .interrupted(.sessionEnded):
+      break
+    }
+    return false
+  }
+
+  /// Back to the toolbar. Returns false when no countdown is running.
+  @discardableResult
+  func cancelCountdown() -> Bool {
+    guard countdown.isActive else { return false }
+    // Key deliveries still queued for the countdown carry the old generation.
+    recordingGeneration = UUID()
+    countdownCancelledAt = ProcessInfo.processInfo.systemUptime
+    countdown.cancel()
+    return true
+  }
+
+  func startNowFromStatusItem() {
+    countdown.startNow()
+  }
+
+  /// One Escape press can arrive twice, through the key tap and through an event monitor. The
+  /// first cancels the countdown; without this check the second would close the toolbar it
+  /// just returned to. A repeat of the same held key counts as the same press.
+  private func isStaleEscape(_ event: NSEvent) -> Bool {
+    guard let countdownCancelledAt else { return false }
+    return event.isARepeat || event.timestamp <= countdownCancelledAt
+  }
+
+  private func isCountdownStartEvent(_ event: NSEvent) -> Bool {
+    let isReturn = event.keyCode == 36 || event.keyCode == 76 // Return, keypad Enter
+    return isReturn && countdown.isActive && !isCaptureAreaOverlayPresenting
+      && event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty
+  }
+
+  private func returnToToolbarAfterCountdown(from window: RecordingToolbarWindow) async {
+    guard isActive, toolbarWindow === window else { return }
+    recordingGeneration = UUID()
+    let generation = recordingGeneration
+    await recorder.cancelRecording()
+    // Escape again, or anything else that ended the session meanwhile, wins.
+    guard isCurrentRecordingStart(generation, window: window), let rect = selectedRect else { return }
+
+    let configuration = currentToolbarConfiguration()
+    let captureMode = window.captureMode
+    let windowTarget = selectedWindowTarget
+    finishRecordingStartAttempt()
+    cleanupCameraOverlay()
+    removeEscapeMonitors()
+    closePreRecordUI()
+    // Rebuilt like after a reselection: the overlays return to their editable look.
+    presentToolbar(for: rect, captureMode: captureMode, windowTarget: windowTarget, configuration: configuration)
   }
 
   // MARK: - Recording Overlays

@@ -16,7 +16,8 @@ flowchart TD
     F --> G["User adjusts region / mode / audio / camera / format, presses Record"]
     G --> H["TempCaptureManager.makeRecordingSavePlan(exportDirectory:)"]
     H --> I["ScreenRecordingManager.prepareRecording(...)"]
-    I --> J["ScreenRecordingManager.startRecording()"]
+    I --> CD["Optional start countdown (RecordingCountdownPresenter)"]
+    CD --> J["ScreenRecordingManager.startRecording()"]
 
     J --> K["SCStream + AVAssetWriter in per-session Captures/RecordingProcessing/<UUID>/"]
     J --> L["RecordingMouseTracker starts on first video frame"]
@@ -51,6 +52,18 @@ The `.recording` selection overlay offers three ways to pick what to record:
 Every recording press is parked as pending until it resolves as a click or a drag, including a press on a display that had no backdrop yet (`activatePendingSelectionIfNeeded`). Escape and right-click cancel from every mode.
 
 The toolbar's Fullscreen toggle keeps the display already selected: `restartSelection(for: .fullscreen)` picks the display with the largest overlap with the current selection and falls back to the active screen only when nothing is selected.
+
+## Start Countdown
+
+Optional wait between Record and the first frame: `RecordingCountdownOption` 0 (off, default) / 3 / 5 / 10 seconds, `PreferencesKeys.recordingCountdownSeconds`, TOML `[recording] countdown_seconds`. Set in the toolbar's Options and in Settings → Capture → Recording → Behavior.
+
+- **Where it sits.** `RecordingCoordinator.waitForStartCountdown` runs after `prepareRecording` and the camera overlay, right before `startRecording()`, in all three start paths (Record, microphone retry, restart). Permission prompts and setup errors therefore come first. The recorder stays `.preparing`: stream and writer exist but have not started, so elapsed time, video duration, mouse samples and Studio cursor data begin at the real start. `refreshOutputName` re-resolves the file name afterwards so its time and app are those of the real start.
+- **Timing.** `RecordingCountdown` (no UI, injected clock) derives the number from the start time, ends with exactly one `Outcome`, and waits 0.15 s after hiding the panels before reporting `.finished`.
+- **Windows.** `RecordingCountdownPresenter` shows two non-activating panels centered on the region, on the display it overlaps most: the number ignores the mouse, the controls (Cancel, Start Now) do not. Both are `.recordingControls` chrome. The look is shared with the screenshot countdown (`CaptureCountdownDigits`, `captureCountdownCard`). A quiet tick plays per number when sounds are on and is cut off before the start.
+- **Keys and menu bar.** Escape, the recording shortcut, Cancel and "Cancel Recording Countdown" return to a rebuilt toolbar with the same configuration. Return (no modifiers), Start Now and "Start Recording Now" start at once. Return is consumed by the key tap so it does not also reach the app being recorded. Without Accessibility permission macOS does not deliver keys pressed in other apps; the buttons, the recording shortcut and the menu bar still work.
+- **Interruptions.** Window closed or display unplugged: message, session ends. Window minimized/hidden when the count ends, or display resolution/position changed: message, back to the toolbar. Sleep or fast user switching: back to the toolbar. Quit: the prepared processing folder is removed.
+- **Restart.** Restarting a recording counts down again, with the old status bar and drawings cleared; the restart shortcut during a countdown starts the count over; the delete shortcut ends the session. A second Record press does nothing.
+- **Automations** count down like any other recording: they open the same toolbar and a person presses Record. All-in-One's Record does too. `snapzy record` uses `HeadlessRecordingService` and is never delayed.
 
 ## Capture Modes
 
@@ -136,7 +149,7 @@ The camera overlay starts before `startRecording()` so it can be added to the in
 - `AppStatusBarController` stays menu-first: normal Snapzy icon, optional live `MM:SS` timer (`PreferencesKeys.recordingShowTimeOnMenuBar`, default on), and Stop + Pause/Resume menu items.
 - The floating controls bar (`RecordingStatusBarView`) is toggled by `PreferencesKeys.recordingHoverBarVisible` (default on, shared via `RecordingToolbarPreferences`). When hidden, the menu bar item becomes the primary stop control: stop glyph, left-click stops immediately via `RecordingCoordinator.stopFromStatusItem()`, right-click still opens the menu. Mid-recording toggles apply live (`UserDefaults.didChangeNotification`). When visible, the bar is drag-repositionable and its origin persists in `PreferencesKeys.recordingHoverBarFrameOrigin` (debounced, clamped to the containing screen).
 - Status bar layout: drag handle, pulsing dot + timer, pause/resume, annotate toggle, restart (`restartRecording` re-prepares with the same settings), delete (`cancelRecording` + removes output), Stop.
-- The `⇧⌘5` toggle is state-aware through `stopFromStatusItem()`: `.recording`/`.paused` → stop, `.preparing` → cancel, `.idle`/`.stopping` → no-op.
+- The `⇧⌘5` toggle is state-aware through `stopFromStatusItem()`: `.recording`/`.paused` → stop, `.preparing` → cancel (back to the toolbar during a start countdown), `.idle`/`.stopping` → no-op.
 - Opening Preferences during recording with own-app capture enabled dynamically excludes the Settings window from the active stream (`addRuntimeExcludedWindow` / `removeRuntimeExcludedWindow`).
 
 ## Quick Screenshot From the Toolbar
@@ -153,6 +166,7 @@ The pre-record toolbar has a camera button (`RecordingToolbarView` → `Recordin
 | --- | --- |
 | `Snapzy/Features/Capture/CaptureViewModel.swift` | Recording entry actions, shortcut toggle, remember-last-area restore |
 | `Snapzy/Features/Recording/RecordingCoordinator.swift` | Toolbar/overlay UX, stop/restart/delete, GIF handoff, screenshot-from-toolbar |
+| `Snapzy/Features/Recording/Models/RecordingCountdown.swift` + `Managers/RecordingCountdownPresenter.swift` | Start countdown: setting, timing, panels, interruptions |
 | `Snapzy/Features/Recording/RecordingSession.swift` | Thread-safe AVAssetWriter session, lazy session start, pause-offset PTS re-timing |
 | `Snapzy/Features/Recording/RecordingToolbarWindow.swift` | Pre-record toolbar + recording status bar window, hover-bar visibility and drag persistence |
 | `Snapzy/Features/Recording/RecordingToolbarView.swift` | Pre-record controls (close, screenshot, mode toggle, mic/system audio, options, Record split button) |

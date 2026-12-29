@@ -35,9 +35,11 @@ enum SoundManager {
 
   /// Play a named system sound only if the user hasn't disabled sounds.
   /// - Parameter name: System sound name (e.g. "Glass", "Pop", "Funk")
-  static func play(_ name: String) {
-    guard soundsEnabled else { return }
-    NSSound(named: name)?.play()
+  /// - Returns: the playing sound, so a caller can cut it short; nil when nothing plays.
+  @discardableResult
+  static func play(_ name: String) -> NSSound? {
+    guard soundsEnabled, let sound = NSSound(named: name), sound.play() else { return nil }
+    return sound
   }
 
   /// Play the closest available native macOS screenshot sound.
