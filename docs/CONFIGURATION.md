@@ -10,6 +10,12 @@ Default path:
 ~/.config/snapzy/config.toml
 ```
 
+For isolated Debug runs, set `CFFIXED_USER_HOME` to an absolute temporary directory
+and use a separate bundle identifier for preferences. The managed file then lives
+under that directory, ignoring saved configuration bookmarks. This keeps local
+test settings such as disabled shortcuts out of the installed app's configuration.
+Release builds use the account home and honor saved bookmarks.
+
 Settings -> Advanced -> Backup requires config folder access before Import,
 Export, Restore defaults, or Open config.toml can be used. Granting access lets
 Snapzy create `config.toml` with the current preferences if it is missing.

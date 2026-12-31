@@ -61,6 +61,8 @@ final class SnapzyConfigurationService {
   }
 
   var resolvedConfigFileURL: URL {
+    // A saved file or directory bookmark can point outside the temporary home.
+    if SnapzyConfigurationPaths.isolatedHomeDirectory != nil { return suggestedConfigURL }
     if let fileURL = resolveBookmarkURL(forKey: PreferencesKeys.configurationFileBookmark) {
       return fileURL
     }

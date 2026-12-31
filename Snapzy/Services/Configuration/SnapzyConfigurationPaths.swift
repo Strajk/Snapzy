@@ -9,7 +9,23 @@ import Darwin
 import Foundation
 
 nonisolated enum SnapzyConfigurationPaths {
+  // Development copies disable global shortcuts. getpwuid ignores their
+  // temporary home, so syncing there used to disable shortcuts in the real app.
+  static var isolatedHomeDirectory: URL? {
+    #if DEBUG
+    return isolatedHomeDirectory(in: ProcessInfo.processInfo.environment)
+    #else
+    return nil
+    #endif
+  }
+
+  static func isolatedHomeDirectory(in environment: [String: String]) -> URL? {
+    guard let path = environment["CFFIXED_USER_HOME"], path.hasPrefix("/") else { return nil }
+    return URL(fileURLWithPath: path, isDirectory: true).standardizedFileURL
+  }
+
   static var userHomeDirectory: URL {
+    if let isolatedHomeDirectory { return isolatedHomeDirectory }
     if let accountHomeDirectory {
       return accountHomeDirectory
     }

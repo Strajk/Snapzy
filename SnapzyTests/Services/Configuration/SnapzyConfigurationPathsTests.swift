@@ -57,7 +57,23 @@ final class SnapzyConfigurationPathsTests: XCTestCase {
     )
   }
 
-  func testSuggestedConfigURLUsesAccountHomeDirectory() throws {
+  func testOnlyExplicitAbsoluteFixedHomeOverridesAccountHome() {
+    XCTAssertNil(SnapzyConfigurationPaths.isolatedHomeDirectory(in: ["HOME": "/tmp/other"]))
+    XCTAssertNil(SnapzyConfigurationPaths.isolatedHomeDirectory(in: ["CFFIXED_USER_HOME": "relative"]))
+    let home = SnapzyConfigurationPaths.isolatedHomeDirectory(in: ["CFFIXED_USER_HOME": "/tmp/test/home"])
+    XCTAssertEqual(home?.path, "/tmp/test/home")
+  }
+
+  func testSuggestedConfigURLUsesAccountHomeUnlessIsolated() throws {
+    #if DEBUG
+    if let path = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"], path.hasPrefix("/") {
+      let expected = URL(fileURLWithPath: path, isDirectory: true)
+        .appendingPathComponent(".config/snapzy/config.toml").standardizedFileURL
+      XCTAssertEqual(SnapzyConfigurationService.shared.suggestedConfigURL.path, expected.path)
+      XCTAssertEqual(SnapzyConfigurationService.shared.resolvedConfigFileURL.path, expected.path)
+      return
+    }
+    #endif
     guard
       let passwd = getpwuid(getuid()),
       let home = passwd.pointee.pw_dir
