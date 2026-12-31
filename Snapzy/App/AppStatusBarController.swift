@@ -965,12 +965,14 @@ final class AppStatusBarController: ObservableObject {
       return makeScreenMemoryMenuItem(viewModel: viewModel, shortcutManager: shortcutManager)
 
     case .automations:
-      return makeAutomationsMenuItem(viewModel: viewModel)
+      return makeAutomationsMenuItem(viewModel: viewModel, shortcutManager: shortcutManager)
     }
   }
 
   /// "Automations" submenu: automations marked for the menu bar, then "Manage Automations…".
-  private func makeAutomationsMenuItem(viewModel: ScreenCaptureViewModel) -> NSMenuItem {
+  private func makeAutomationsMenuItem(
+    viewModel: ScreenCaptureViewModel, shortcutManager: KeyboardShortcutManager
+  ) -> NSMenuItem {
     let item = NSMenuItem(title: L10n.Automations.menuTitle, action: nil, keyEquivalent: "")
     item.image = MenuBarItemImage.symbol("bolt")
     item.isEnabled = true
@@ -983,7 +985,8 @@ final class AppStatusBarController: ObservableObject {
         action: #selector(runAutomationMenuAction(_:)),
         keyEquivalent: ""
       )
-      if let hotkey = automation.hotkey, let keyEquivalent = hotkey.menuKeyEquivalent {
+      if shortcutManager.shouldRegisterShortcuts, automation.isEnabled, !automation.hasUnsupportedSource,
+         let hotkey = automation.hotkey, let keyEquivalent = hotkey.menuKeyEquivalent {
         entry.keyEquivalent = keyEquivalent
         entry.keyEquivalentModifierMask = hotkey.menuModifierFlags
       }
@@ -1484,19 +1487,13 @@ final class AppStatusBarController: ObservableObject {
     )
   }
 
-  private func applyConfiguredShortcut(
+  func applyConfiguredShortcut(
     _ item: NSMenuItem,
     for kind: GlobalShortcutKind,
     using manager: KeyboardShortcutManager
   ) {
-    guard manager.isShortcutEnabled(for: kind) else {
-      item.keyEquivalent = ""
-      item.keyEquivalentModifierMask = []
-      return
-    }
-
-    let config = manager.shortcut(for: kind)
-    guard let config, let keyEquivalent = config.menuKeyEquivalent else {
+    guard manager.shouldRegisterShortcuts, manager.isShortcutEnabled(for: kind),
+          let config = manager.shortcut(for: kind), let keyEquivalent = config.menuKeyEquivalent else {
       item.keyEquivalent = ""
       item.keyEquivalentModifierMask = []
       return
@@ -1506,14 +1503,15 @@ final class AppStatusBarController: ObservableObject {
     item.keyEquivalentModifierMask = config.menuModifierFlags
   }
 
-  private func configureOverlayMenuItem(
+  func configureOverlayMenuItem(
     _ item: NSMenuItem,
     base: String,
     shortcut: CaptureOverlayShortcut?,
     parentKind: GlobalShortcutKind,
     using manager: KeyboardShortcutManager
   ) {
-    guard let shortcut else {
+    guard manager.shouldRegisterShortcuts, manager.isShortcutEnabled(for: parentKind),
+          let shortcut else {
       item.title = base
       item.keyEquivalent = ""
       item.keyEquivalentModifierMask = []
@@ -1535,8 +1533,7 @@ final class AppStatusBarController: ObservableObject {
     }
 
     let childDisplay = CaptureOverlayShortcut.inlineDisplay(parts: shortcut.displayParts)
-    guard manager.isShortcutEnabled(for: parentKind),
-          let parentConfig = manager.shortcut(for: parentKind),
+    guard let parentConfig = manager.shortcut(for: parentKind),
           let parentKeyEquivalent = parentConfig.menuKeyEquivalent else {
       item.title = base
       item.keyEquivalent = ""

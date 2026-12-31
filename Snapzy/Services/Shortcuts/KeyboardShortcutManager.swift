@@ -919,7 +919,9 @@ final class KeyboardShortcutManager {
     temporarySuspensionCount > 0
   }
 
-  private var shouldRegisterShortcuts: Bool {
+  // The status menu needs this gate too. Per-action preferences deliberately
+  // survive turning off global shortcuts and cannot tell us whether keys work.
+  var shouldRegisterShortcuts: Bool {
     isEnabled && !isTemporarilySuspended
   }
 

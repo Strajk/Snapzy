@@ -6,6 +6,7 @@
 //
 
 import AppKit
+import Carbon.HIToolbox
 import XCTest
 @testable import Snapzy
 
@@ -204,6 +205,49 @@ final class AppStatusBarControllerTests: XCTestCase {
       mainMenu.addItem(item)
     }
     return mainMenu
+  }
+
+  func testMenuReflectsMasterSwitchWithoutLosingAreaShortcut() {
+    let manager = KeyboardShortcutManager.shared
+    let wasEnabled = manager.isEnabled
+    let wasAreaEnabled = manager.isShortcutEnabled(for: .area)
+    let original = manager.shortcut(for: .area)
+    defer {
+      manager.disable()
+      manager.setAreaShortcut(original)
+      manager.setShortcutEnabled(wasAreaEnabled, for: .area)
+      if wasEnabled { manager.enable() }
+    }
+
+    let combo = ShortcutConfig(keyCode: UInt32(kVK_ANSI_M), modifiers: UInt32(controlKey | optionKey))
+    manager.disable()
+    manager.setAreaShortcut(combo)
+    manager.setShortcutEnabled(true, for: .area)
+    let item = makeMenuItem(title: "Area", action: nil, keyEquivalent: "m")
+    let overlay = makeMenuItem(title: "Application", action: nil, keyEquivalent: "m")
+    func refresh() {
+      controller.applyConfiguredShortcut(item, for: .area, using: manager)
+      controller.configureOverlayMenuItem(
+        overlay, base: "Application",
+        shortcut: CaptureOverlayShortcut(keyCode: UInt32(kVK_ANSI_A), modifiers: UInt32(optionKey)),
+        parentKind: .area, using: manager
+      )
+    }
+    refresh()
+    XCTAssertTrue(item.keyEquivalent.isEmpty)
+    XCTAssertTrue(item.keyEquivalentModifierMask.isEmpty)
+    XCTAssertTrue(overlay.keyEquivalent.isEmpty)
+    XCTAssertTrue(item.isEnabled)
+    XCTAssertEqual(manager.shortcut(for: .area), combo)
+    manager.enable()
+    refresh()
+    XCTAssertEqual(item.keyEquivalent, combo.menuKeyEquivalent)
+    XCTAssertEqual(item.keyEquivalentModifierMask, [.control, .option])
+    XCTAssertFalse(overlay.keyEquivalent.isEmpty)
+    manager.setShortcutEnabled(false, for: .area)
+    refresh()
+    XCTAssertTrue(item.keyEquivalent.isEmpty)
+    XCTAssertTrue(overlay.keyEquivalent.isEmpty)
   }
 
   private func makeMenuItem(title: String, action: String?, keyEquivalent: String) -> NSMenuItem {

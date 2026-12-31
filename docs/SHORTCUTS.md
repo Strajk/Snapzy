@@ -2,6 +2,11 @@
 
 Global keyboard shortcuts, in-overlay capture shortcuts, Annotate editor shortcuts, conflict detection, the cheat-sheet overlay, and the `snapzy://` deep-link route table.
 
+If all global shortcuts stop working, check the switch in **Settings → Shortcuts**
+or `enabled` under `[shortcuts]` in `config.toml`. Turning it off keeps the
+individual bindings saved. The menu bar hides their key combinations while global
+shortcuts are off or temporarily suspended. You can still click the commands.
+
 Verified against `Snapzy/Services/Shortcuts/`, `Snapzy/Features/Shortcuts/`, `Snapzy/Features/Annotate/Services/AnnotateShortcutManager.swift`, `Snapzy/App/SnapzyDeepLinkHandler.swift`, `Snapzy/Services/Capture/CaptureOverlayShortcutSettings.swift` at HEAD (`v2.3.2`).
 
 ## Global shortcut mechanism
